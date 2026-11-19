@@ -137,6 +137,9 @@ export default function HomePage() {
               <a href="#pricing" className="hover:text-green-300">
                 Pricing
               </a>
+              <Link href="/curator/claim" className="text-green-400 hover:text-green-300">
+                For Curators
+              </Link>
               <a href="#faq" className="hover:text-green-300">
                 FAQ
               </a>
@@ -259,6 +262,46 @@ export default function HomePage() {
               </div>
             </div>
 
+          </div>
+        </div>
+      </section>
+
+      {/* CURATOR ENTRY */}
+      <section className="mx-auto max-w-7xl px-6 py-10">
+        <div className="relative overflow-hidden rounded-[2rem] border border-green-400/20 bg-gradient-to-br from-[#102019] via-[#0c1411] to-black p-8 md:p-12">
+          <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-green-400/10 blur-3xl" />
+
+          <div className="relative z-10 flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-2xl">
+              <div className="mb-4 text-xs font-black uppercase tracking-[0.25em] text-green-400">
+                For Spotify Playlist Curators
+              </div>
+
+              <h2 className="text-3xl font-black tracking-tight md:text-4xl">
+                Own a Spotify playlist?
+              </h2>
+
+              <p className="mt-4 text-base leading-7 text-white/60">
+                Claim and verify your playlist, manage submissions,
+                and discover independent artists whose music fits your sound.
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
+              <Link
+                href="/curator/claim"
+                className="rounded-full bg-green-500 px-6 py-3 text-center text-sm font-black text-black transition hover:bg-green-400"
+              >
+                Claim Your Playlist
+              </Link>
+
+              <Link
+                href="/curator"
+                className="rounded-full border border-white/20 px-6 py-3 text-center text-sm font-bold text-white transition hover:border-green-400/50 hover:bg-white/10"
+              >
+                Curator Dashboard
+              </Link>
+            </div>
           </div>
         </div>
       </section>
