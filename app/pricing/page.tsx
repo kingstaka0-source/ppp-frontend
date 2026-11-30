@@ -142,7 +142,7 @@ export default function PricingPage() {
           </div>
 
           <ul className="space-y-2 text-sm text-gray-700">
-            <li>Unlimited AI pitch generation</li>
+            <li>Unlimited pitch generation</li>
             <li>Campaign launch</li>
             <li>Email queue &amp; send</li>
             <li>Better scalability</li>

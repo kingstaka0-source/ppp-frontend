@@ -6,13 +6,13 @@ import type { Metadata } from "next";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "TuneReach | AI-Powered Playlist Promotion",
+  title: "TuneReach | Smart Playlist Promotion",
   description:
-    "TuneReach helps independent artists find playlist opportunities, generate personalized AI pitches, automate curator outreach and track campaign results.",
+    "TuneReach helps independent artists find playlist opportunities, generate personalized pitches, automate curator outreach and track campaign results.",
   openGraph: {
-    title: "TuneReach | AI-Powered Playlist Promotion",
+    title: "TuneReach | Smart Playlist Promotion",
     description:
-      "Find playlists, generate AI pitches, launch campaigns and track results from one dashboard.",
+      "Find playlists, generate Pitches, launch campaigns and track results from one dashboard.",
     url: "https://tunereach.app",
     siteName: "TuneReach",
     images: [
@@ -20,14 +20,14 @@ export const metadata: Metadata = {
         url: "/hero-artist.png",
         width: 1200,
         height: 630,
-        alt: "TuneReach AI-powered playlist promotion dashboard",
+        alt: "TuneReach smart playlist promotion dashboard",
       },
     ],
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "TuneReach | AI-Powered Playlist Promotion",
+    title: "TuneReach | Smart Playlist Promotion",
     description:
       "AI playlist matching, curator outreach automation and campaign analytics for independent artists.",
     images: ["/hero-artist.png"],
@@ -59,7 +59,7 @@ const features = [
   ],
   [
     "🤖",
-    "AI Pitch Generator",
+    "Smart Pitch Generator",
     "Create personalized curator pitches faster without sounding generic.",
   ],
   [
@@ -193,7 +193,7 @@ export default function HomePage() {
                 </h1>
 
                 <p className="mt-8 max-w-2xl text-xl leading-9 text-white/70">
-                  TuneReach finds playlist opportunities, writes personalized AI pitches,
+                  TuneReach finds playlist opportunities, writes personalized pitches,
                   helps you reach curators and helps independent artists grow faster
                   with less work.
                 </p>
@@ -376,7 +376,7 @@ export default function HomePage() {
               "Personalized Outreach",
               "Create pitches faster",
               "Generate personalized curator pitches instead of sending the same generic message every time.",
-              "AI-powered pitches",
+              "Personalized pitches",
             ],
             [
               "Measurable Campaigns",
@@ -433,7 +433,7 @@ export default function HomePage() {
               title: "Independent Artist",
               items: [
                 "Upload your tracks",
-                "Generate AI pitches",
+                "Generate pitches",
                 "Reach playlist curators",
                 "Grow your audience",
               ],
@@ -518,7 +518,7 @@ export default function HomePage() {
             },
             {
               icon: "🤖",
-              title: "AI Pitch Writing",
+              title: "Automated Pitch Writing",
               text: "Generate unique curator emails that sound natural and personal.",
             },
             {
@@ -595,7 +595,7 @@ export default function HomePage() {
             </div>
 
             <div className="mt-8 space-y-4 text-white/80">
-              <div>✓ 3 AI pitches / month</div>
+              <div>✓ 3 pitches / month</div>
               <div>✓ Playlist Matching</div>
               <div>✓ Dashboard</div>
               <div>✓ Basic Analytics</div>
@@ -631,7 +631,7 @@ export default function HomePage() {
             </div>
 
             <div className="mt-8 space-y-4 text-white">
-              <div>✓ Unlimited AI Pitches</div>
+              <div>✓ Unlimited Pitches</div>
               <div>✓ Unlimited Campaigns</div>
               <div>✓ Email Automation</div>
               <div>✓ Open & Click Tracking</div>
@@ -687,7 +687,7 @@ export default function HomePage() {
           </div>
 
           {[
-            ["AI pitches", "3 / month", "Unlimited"],
+            ["Pitches", "3 / month", "Unlimited"],
             ["Playlist matching", "✓", "✓"],
             ["Campaign launch", "—", "✓"],
             ["Email automation", "—", "✓"],

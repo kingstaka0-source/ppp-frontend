@@ -18,9 +18,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://tunereach.app"),
 
-  title: "TuneReach | AI-Powered Playlist Promotion",
+  title: "TuneReach | Smart Playlist Promotion",
   description:
-    "Find playlist opportunities, generate personalized AI pitches, automate curator outreach and grow your Spotify career with AI.",
+    "Find playlist opportunities, generate personalized pitches, automate curator outreach and grow your Spotify career.",
 
   keywords: [
     "Spotify",
@@ -43,8 +43,8 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
 
   openGraph: {
-    title: "TuneReach | AI-Powered Playlist Promotion",
-    description: "Grow your Spotify career using AI-powered playlist pitching.",
+    title: "TuneReach | Smart Playlist Promotion",
+    description: "Grow your Spotify career using smart playlist pitching.",
     url: "https://tunereach.app",
     siteName: "TuneReach",
     images: [
@@ -61,8 +61,8 @@ export const metadata: Metadata = {
 
   twitter: {
     card: "summary_large_image",
-    title: "TuneReach | AI-Powered Playlist Promotion",
-    description: "Grow your Spotify career using AI-powered playlist pitching.",
+    title: "TuneReach | Smart Playlist Promotion",
+    description: "Grow your Spotify career using smart playlist pitching.",
     images: ["/brand/og-image.png"],
   },
 };

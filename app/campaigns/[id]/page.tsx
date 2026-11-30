@@ -670,7 +670,7 @@ function formatDate(value?: string | null) {
 function formatEventLabel(type: CampaignEvent["type"]) {
   switch (type) {
     case "GENERATED":
-      return "AI pitch generated";
+      return "Pitch generated";
 
     case "SENT":
       return "Email sent";

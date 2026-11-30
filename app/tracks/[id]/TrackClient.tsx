@@ -517,18 +517,24 @@ async function startMatching() {
 
     const maxAttempts = 30;
 
-    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      await new Promise((resolve) => window.setTimeout(resolve, 2000));
+for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+  await new Promise((resolve) => window.setTimeout(resolve, 2000));
 
-      const jobResponse = await fetch(
-        `${API_URL}/match-jobs/${encodeURIComponent(jobId)}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          cache: "no-store",
-        },
-      );
+  const pollingToken = await getToken();
+
+  if (!pollingToken) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  const jobResponse = await fetch(
+    `${API_URL}/match-jobs/${encodeURIComponent(jobId)}`,
+    {
+      headers: {
+        Authorization: `Bearer ${pollingToken}`,
+      },
+      cache: "no-store",
+    },
+  );
 
       const jobData = await jobResponse.json();
 
@@ -1363,10 +1369,10 @@ const hasAudioFeatures =
             className="rounded-xl bg-emerald-400 px-5 py-3 text-sm font-black text-black transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {generatingMatchId === match.id
-              ? "Generating AI pitch…"
+              ? "Generating pitch…"
               : generatedPitches[match.id]
                 ? "Generate again"
-                : "✨ Generate AI Pitch"}
+                : "✨ Generate Pitch"}
           </button>
 
           {pitchErrors[match.id] && (
@@ -1625,7 +1631,7 @@ const hasAudioFeatures =
 
             <CampaignStep
               number="02"
-              title="Create AI pitches"
+              title="Create pitches"
               text="Prepare personalized curator outreach."
             />
 
@@ -1648,9 +1654,34 @@ const hasAudioFeatures =
 </button>
 
 {campaignResult && (
-  <div className="mt-6 rounded-3xl border border-emerald-400/20 bg-emerald-400/10 p-6">
-    <h3 className="text-2xl font-black text-emerald-300">
-      ✅ Campaign completed
+  <div className={`mt-6 rounded-3xl border p-6 ${
+    campaignResult.sent === 0 && campaignResult.failed > 0
+      ? "border-red-400/20 bg-red-400/10"
+      : campaignResult.sent === 0 ||
+        campaignResult.failed > 0 ||
+        campaignResult.sent < campaignResult.selected
+        ? "border-amber-400/20 bg-amber-400/10"
+        : "border-emerald-400/20 bg-emerald-400/10"
+  }`}>
+    <h3 className={`text-2xl font-black ${
+      campaignResult.sent === 0 && campaignResult.failed > 0
+        ? "text-red-300"
+        : campaignResult.sent === 0 ||
+          campaignResult.failed > 0 ||
+          campaignResult.sent < campaignResult.selected
+          ? "text-amber-300"
+          : "text-emerald-300"
+    }`}>
+      {campaignResult.eligible === 0
+        ? "No eligible playlists"
+        : campaignResult.sent === 0 && campaignResult.failed > 0
+          ? "Campaign failed"
+          : campaignResult.sent === 0
+            ? "No emails sent"
+            : campaignResult.failed > 0 ||
+              campaignResult.sent < campaignResult.selected
+              ? "Campaign partially completed"
+              : "Campaign completed"}
     </h3>
 
     <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -1663,7 +1694,7 @@ const hasAudioFeatures =
       <MetricCard
         label="Generated"
         value={String(campaignResult.generated)}
-        description="AI pitches"
+        description="Pitches"
       />
 
       <MetricCard

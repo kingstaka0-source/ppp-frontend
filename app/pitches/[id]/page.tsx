@@ -483,7 +483,7 @@ export default function PitchEditorPage() {
                     ? "Generating..."
                     : pitch.subject || pitch.body
                       ? "Generate Again"
-                      : "Generate AI Pitch"}
+                      : "Generate Pitch"}
                 </button>
 
                 {pitch.status === "DRAFT" ? (
