@@ -370,6 +370,78 @@ const totalSentPitches = analytics?.totalSentPitches ?? 0;
 const totalPlacements = analytics?.totalPlacements ?? 0;
 const placementRate = analytics?.placementRate ?? 0;
 
+  if (!isLoaded || loading) {
+    return (
+      <div className="mx-auto max-w-7xl px-5 py-12 text-zinc-400">
+        Loading your TuneReach dashboard...
+      </div>
+    );
+  }
+
+  if (!isSignedIn || err || !overview || !usage || !access || !artistId) {
+    const profileMissing =
+      err?.includes("ARTIST_PROFILE_NOT_FOUND") ?? false;
+
+    return (
+      <div className="mx-auto max-w-2xl px-5 py-16">
+        <section className="rounded-3xl border border-zinc-800 bg-zinc-950 p-8 text-white">
+          <div className="mb-8 flex items-center justify-between">
+            <img
+              src="/brand/logo.svg"
+              alt="TuneReach"
+              className="h-9 w-auto"
+            />
+            {isSignedIn && <UserButton />}
+          </div>
+
+          <h1 className="text-2xl font-black">
+            {!isSignedIn
+              ? "Sign in required"
+              : profileMissing
+                ? "Artist profile unavailable"
+                : "Dashboard temporarily unavailable"}
+          </h1>
+
+          <p className="mt-4 leading-7 text-zinc-400">
+            {!isSignedIn
+              ? "Please sign in to access your dashboard."
+              : profileMissing
+                ? "We could not find an artist profile linked to your account. If you already have a TuneReach account, please contact support before creating another profile."
+                : "We could not load your account details. Please try again."}
+          </p>
+
+          <div className="mt-8 flex flex-wrap gap-3">
+            {isSignedIn ? (
+              <button
+                type="button"
+                onClick={() => loadAll()}
+                className="rounded-xl bg-green-500 px-5 py-3 font-bold text-black hover:bg-green-400"
+              >
+                Try again
+              </button>
+            ) : (
+              <Link
+                href="/sign-in"
+                className="rounded-xl bg-green-500 px-5 py-3 font-bold text-black"
+              >
+                Sign in
+              </Link>
+            )}
+
+            {isSignedIn && profileMissing && (
+              <Link
+                href="/onboarding"
+                className="rounded-xl border border-zinc-700 px-5 py-3 font-semibold text-white hover:bg-zinc-800"
+              >
+                New user? Complete setup
+              </Link>
+            )}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-7xl space-y-7 px-5 py-8 md:px-8 md:py-10">
       {!loading && !err && artistId && (
