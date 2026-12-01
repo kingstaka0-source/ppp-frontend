@@ -89,6 +89,8 @@ type Overview = {
   };
   legal: LegalBlock;
   tracks: OverviewTrack[];
+  totalTracks?: number;
+  totalActiveMatches?: number;
   analytics?: {
   totalCampaigns?: number;
   totalSentPitches?: number;
@@ -345,11 +347,15 @@ export default function DashboardClient() {
   const showFreeLimitBanner =
     usage?.plan === "FREE" && (usage?.month?.remaining ?? 999) <= 1;
 
-  const totalTracks = overview?.tracks?.length ?? 0;
-  const totalMatches = (overview?.tracks ?? []).reduce(
-    (sum, t) => sum + (t.matchCount ?? 0),
-    0
-  );
+  const totalTracks =
+    overview?.totalTracks ?? overview?.tracks?.length ?? 0;
+
+  const totalMatches =
+    overview?.totalActiveMatches ??
+    (overview?.tracks ?? []).reduce(
+      (sum, t) => sum + (t.matchCount ?? 0),
+      0
+    );
 
   const analytics = overview?.analytics;
 
