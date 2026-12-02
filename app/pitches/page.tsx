@@ -149,16 +149,16 @@ function PaywallNotice({
   message: string;
 }) {
   return (
-    <div className="rounded-xl border border-amber-300 bg-amber-50 p-4">
+    <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
-          <h2 className="text-base font-semibold">{title}</h2>
-          <p className="mt-1 text-sm text-gray-700">{message}</p>
+          <h2 className="text-base font-semibold text-emerald-300">{title}</h2>
+          <p className="mt-1 text-sm text-zinc-300">{message}</p>
         </div>
 
         <Link
           href="/upgrade"
-          className="inline-flex items-center justify-center rounded border border-black px-4 py-2 text-sm font-medium hover:bg-black hover:text-white"
+          className="inline-flex items-center justify-center rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-black transition-colors hover:bg-emerald-300"
         >
           Upgrade to PRO
         </Link>
