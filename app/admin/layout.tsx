@@ -9,6 +9,7 @@ const sections = [
     items: [
       { label: "Overview", href: "/admin" },
       { label: "Agent Team", href: "/admin/agents" },
+      { label: "Business Inbox", href: "/admin/mailbox" },
       { label: "Sales & Leads", href: "/admin/agents?tab=leads" },
       { label: "Follow-ups", href: "/admin/agents?tab=followups" },
       { label: "Reports", href: "/admin/agents?tab=runs" },

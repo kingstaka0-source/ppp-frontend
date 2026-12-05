@@ -106,6 +106,11 @@ function Metric({
 
 const modules = [
   {
+    title: "Business Inbox",
+    description: "Review incoming business emails and recent unread messages.",
+    href: "/admin/mailbox",
+  },
+  {
     title: "Agent Team",
     description: "Manage agent tasks, executions and recommendations.",
     href: "/admin/agents",
