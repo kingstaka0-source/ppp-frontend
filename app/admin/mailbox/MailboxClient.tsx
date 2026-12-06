@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
+import CommercialReplyPanel from "./CommercialReplyPanel";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const API =
@@ -545,6 +546,11 @@ export default function MailboxClient() {
                     {selectedMessage.text}
                   </div>
 
+                  <CommercialReplyPanel
+                    key={selectedMessage.uid}
+                    sender={selectedMessage.from}
+                  />
+
                   {selectedMessage.attachmentCount > 0 && (
                     <div className="rounded-xl border border-white/10 p-4 text-sm text-zinc-400">
                       Attachments: {selectedMessage.attachmentCount}.
@@ -578,8 +584,8 @@ export default function MailboxClient() {
         </p>
 
         <p className="mt-2 text-xs text-zinc-500">
-          Attachment downloads, replies and commercial lead
-          linking are not available in this version.
+          Attachment downloads and sending email replies
+          are not available in this version.
         </p>
       </section>
 
