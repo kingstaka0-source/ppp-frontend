@@ -14,16 +14,35 @@ type Lead = {
   priority: string;
 };
 
+export type SenderAddress = {
+  name: string;
+  address: string;
+};
+
+export type SenderRecognition = {
+  status: string;
+  lead: Lead | null;
+  nextAction: string;
+  identityVerified: boolean;
+  consentVerified: boolean;
+  outreachAllowed: boolean;
+  requiresFounderReview: boolean;
+};
+
 export default function CommercialReplyPanel({
   sender,
+  senderAddresses = [],
+  recognition,
 }: {
   sender: string;
+  senderAddresses?: SenderAddress[];
+  recognition?: SenderRecognition;
 }) {
   const { getToken } = useAuth();
 
   const [query, setQuery] = useState("");
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [selected, setSelected] = useState<Lead | null>(null);
+  const [selected, setSelected] = useState<Lead | null>(recognition?.lead ?? null);
   const [note, setNote] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -31,6 +50,12 @@ export default function CommercialReplyPanel({
   const [notice, setNotice] = useState("");
   const [searched, setSearched] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [contactConfirmed, setContactConfirmed] = useState(false);
+  const [rememberedLeadId, setRememberedLeadId] = useState("");
+  const senderAddress =
+    senderAddresses.length === 1
+      ? senderAddresses[0].address.trim()
+      : "";
 
   async function request(path: string, options?: RequestInit) {
     const token = await getToken();
@@ -56,6 +81,66 @@ export default function CommercialReplyPanel({
     return data;
   }
 
+  async function rememberContact() {
+    if (
+      busy ||
+      !selected ||
+      !senderAddress ||
+      !contactConfirmed ||
+      selected.status === "DO_NOT_CONTACT"
+    ) return;
+
+    setBusy(true);
+    setError("");
+    setNotice("");
+
+    try {
+      const token = await getToken();
+
+      if (!token) {
+        throw new Error("Authentication unavailable.");
+      }
+
+      const response = await fetch(
+        `${API}/admin/mailbox/contacts/${encodeURIComponent(selected.id)}`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: senderAddress,
+            displayName: senderAddresses[0]?.name || "",
+            confirmed: true,
+          }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(20000),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || "Contact registration failed.");
+      }
+
+      setRememberedLeadId(selected.id);
+      setContactConfirmed(false);
+      setNotice(
+        "Contact remembered. Future messages can be recognized. No outreach permission granted."
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to remember contact."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function searchLeads() {
     if (busy || saved || !query.trim()) return;
 
@@ -63,6 +148,7 @@ export default function CommercialReplyPanel({
     setError("");
     setNotice("");
     setSelected(null);
+    setContactConfirmed(false);
     setConfirmed(false);
     setLeads([]);
     setSearched(false);
@@ -142,6 +228,34 @@ export default function CommercialReplyPanel({
         that this message is a genuine reply from that relationship.
       </p>
 
+      {recognition && (
+        <div className="space-y-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
+          <p className="text-xs font-semibold tracking-widest text-emerald-400">
+            AUTOMATIC RELATIONSHIP RECOGNITION
+          </p>
+
+          <p className="text-sm font-semibold">
+            {recognition.status.replace(/_/g, " ")}
+          </p>
+
+          {recognition.lead && (
+            <p className="text-sm text-emerald-300">
+              {recognition.lead.name} - {recognition.lead.status}
+            </p>
+          )}
+
+          {recognition.nextAction === "REVIEW_POSSIBLE_COMMERCIAL_REPLY" && (
+            <p className="text-sm text-zinc-300">
+              Possible commercial reply. Review the message before confirming.
+            </p>
+          )}
+
+          <p className="text-xs text-zinc-400">
+            Sender matching is not identity verification or outreach consent.
+          </p>
+        </div>
+      )}
+
       <div className="flex gap-2">
         <input
           className={field}
@@ -152,6 +266,7 @@ export default function CommercialReplyPanel({
           onChange={event => {
             setQuery(event.target.value);
             setSelected(null);
+    setContactConfirmed(false);
             setConfirmed(false);
             setLeads([]);
             setSearched(false);
@@ -181,6 +296,7 @@ export default function CommercialReplyPanel({
           disabled={busy}
           onClick={() => {
             setSelected(lead);
+            setContactConfirmed(false);
             setConfirmed(false);
             setNote("");
           }}
@@ -202,6 +318,53 @@ export default function CommercialReplyPanel({
           <p className="font-semibold text-emerald-400">
             {selected.name} - {selected.status}
           </p>
+
+          {!saved &&
+            senderAddress &&
+            selected.status !== "DO_NOT_CONTACT" && (
+              <div
+                key={selected.id}
+                className="space-y-3 rounded-xl border border-white/10 bg-[#090d0b] p-4"
+              >
+                <p className="text-sm font-semibold">
+                  Commercial Contact Memory
+                </p>
+
+                <p className="break-all text-xs text-zinc-400">
+                  {senderAddress}
+                </p>
+
+                {rememberedLeadId === selected.id ? (
+                  <p className="text-sm text-emerald-400">
+                    Contact remembered successfully.
+                  </p>
+                ) : (
+                  <>
+                    <label className="flex items-start gap-3 text-xs text-zinc-300">
+                      <input
+                        type="checkbox"
+                        checked={contactConfirmed}
+                        disabled={busy}
+                        onChange={event =>
+                          setContactConfirmed(event.target.checked)
+                        }
+                      />
+                      I independently confirm this address belongs to
+                      the selected relationship and may be stored.
+                    </label>
+
+                    <button
+                      type="button"
+                      className={button}
+                      disabled={busy || !contactConfirmed}
+                      onClick={() => void rememberContact()}
+                    >
+                      Remember contact
+                    </button>
+                  </>
+                )}
+              </div>
+          )}
 
           {!saved && ["CONTACTED", "FOLLOW_UP_DUE"].includes(selected.status) && (
             <>

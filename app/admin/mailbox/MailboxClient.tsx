@@ -1,13 +1,17 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
-import CommercialReplyPanel from "./CommercialReplyPanel";
+import CommercialReplyPanel, {
+  type SenderAddress,
+  type SenderRecognition,
+} from "./CommercialReplyPanel";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const API =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:3100";
 
 type MailMessage = {
+  recognition?: SenderRecognition;
   uid: number;
   subject: string;
   from: {
@@ -19,6 +23,8 @@ type MailMessage = {
 };
 
 type MessageDetail = {
+  fromAddresses?: SenderAddress[];
+  recognition?: SenderRecognition;
   uid: number;
   subject: string;
   from: string;
@@ -549,6 +555,8 @@ export default function MailboxClient() {
                   <CommercialReplyPanel
                     key={selectedMessage.uid}
                     sender={selectedMessage.from}
+                    senderAddresses={selectedMessage.fromAddresses}
+                    recognition={selectedMessage.recognition}
                   />
 
                   {selectedMessage.attachmentCount > 0 && (
