@@ -4,6 +4,7 @@ import { useAuth } from "@clerk/nextjs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import CommercialContacts from "./CommercialContacts";
 
 const API =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:3100";
@@ -680,6 +681,12 @@ export default function AgentControlClient() {
               {format(detail.recommendation.nextAction)}
             </p>
           </div>
+
+          <CommercialContacts
+            key={detail.lead.id}
+            leadId={detail.lead.id}
+            leadStatus={detail.lead.status}
+          />
 
           {detail.lead.evidence != null && (
             <details className="rounded-lg border border-white/10 p-3">
