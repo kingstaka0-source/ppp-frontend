@@ -173,6 +173,23 @@ export default function AgentControlClient() {
   const [priority, setPriority] = useState("MEDIUM");
   const [sourceConfirmed, setSourceConfirmed] = useState(false);
 
+  const [artistQualification, setArtistQualification] = useState({
+    independent: false,
+    activeRelease: false,
+    seekingPromotion: false,
+    professionalPresence: false,
+  });
+
+  const artistScore =
+    (artistQualification.independent ? 30 : 0) +
+    (artistQualification.activeRelease ? 30 : 0) +
+    (artistQualification.seekingPromotion ? 30 : 0) +
+    (artistQualification.professionalPresence ? 10 : 0);
+
+  const artistPriority =
+    artistScore >= 70 ? "HIGH" :
+    artistScore >= 40 ? "MEDIUM" : "LOW";
+
   const [action, setAction] = useState("");
   const [note, setNote] = useState("");
   const [occurredAt, setOccurredAt] = useState("");
@@ -281,13 +298,24 @@ export default function AgentControlClient() {
       await request("/leads", {
         method: "POST",
         body: JSON.stringify({
-          name, leadType, sourceUrl, priority, sourceConfirmed
+          name,
+          leadType,
+          sourceUrl,
+          priority: leadType === "ARTIST" ? artistPriority : priority,
+          sourceConfirmed,
+          ...(leadType === "ARTIST" ? { artistQualification } : {})
         }),
       });
 
       setName("");
       setSourceUrl("");
       setSourceConfirmed(false);
+      setArtistQualification({
+        independent: false,
+        activeRelease: false,
+        seekingPromotion: false,
+        professionalPresence: false,
+      });
       setShowForm(false);
       setNotice("Lead registration saved. No email was sent.");
       setPage(1);
@@ -457,16 +485,91 @@ export default function AgentControlClient() {
               </select>
             </label>
 
-            <label className="text-sm text-zinc-400">
-              Priority
-              <select className={field} value={priority}
-                onChange={e => setPriority(e.target.value)}>
-                <option>HIGH</option>
-                <option>MEDIUM</option>
-                <option>LOW</option>
-              </select>
-            </label>
+            {leadType === "ARTIST" ? (
+              <div className="text-sm text-zinc-400">
+                Calculated priority
+                <div className="mt-2 font-semibold text-emerald-400">
+                  {artistPriority} - {artistScore}/100
+                </div>
+              </div>
+            ) : (
+              <label className="text-sm text-zinc-400">
+                Priority
+                <select className={field} value={priority}
+                  onChange={e => setPriority(e.target.value)}>
+                  <option>HIGH</option>
+                  <option>MEDIUM</option>
+                  <option>LOW</option>
+                </select>
+              </label>
+            )}
           </div>
+
+          {leadType === "ARTIST" && (
+            <section className="space-y-4 rounded-xl border border-emerald-500/20 bg-black/20 p-4">
+              <div>
+                <p className="text-xs font-semibold tracking-wider text-emerald-400">
+                  ARTIST RECRUITER
+                </p>
+                <h3 className="mt-2 font-semibold">
+                  Artist qualification
+                </h3>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Select only criteria supported by information
+                  you have independently obtained.
+                </p>
+              </div>
+
+              {([
+                ["independent", "Independent artist", 30],
+                ["activeRelease", "Active music release", 30],
+                ["seekingPromotion", "Seeking music promotion", 30],
+                ["professionalPresence", "Professional presence", 10],
+              ] as const).map(([key, label, points]) => (
+                <label key={key}
+                  className="flex items-center gap-3 rounded-lg border border-white/10 p-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={artistQualification[key]}
+                    onChange={e => {
+                      const checked = e.target.checked;
+                      setArtistQualification(previous => ({
+                        ...previous,
+                        [key]: checked,
+                      }));
+                    }}
+                  />
+                  <span className="flex-1">{label}</span>
+                  <span className="text-emerald-400">
+                    +{points}
+                  </span>
+                </label>
+              ))}
+
+              <div className="space-y-2 border-t border-white/10 pt-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-zinc-400">
+                    Commercial potential
+                  </span>
+                  <span className="text-xl font-semibold text-emerald-400">
+                    {artistScore}/100
+                  </span>
+                </div>
+
+                <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-emerald-400 transition-all"
+                    style={{ width: `${artistScore}%` }}
+                  />
+                </div>
+
+                <p className="text-xs text-zinc-400">
+                  Manual review required. Automatic outreach disabled.
+                  Unchecked criteria are unconfirmed, not verified negatives.
+                </p>
+              </div>
+            </section>
+          )}
 
           <label className="block text-sm text-zinc-400">
             Official website or profile URL
@@ -674,6 +777,123 @@ export default function AgentControlClient() {
               </div>
             ))}
           </div>
+
+          {detail.lead.leadType === "ARTIST" && (() => {
+            const evidence = detail.lead.evidence;
+
+            const qualification =
+              evidence &&
+              typeof evidence === "object" &&
+              !Array.isArray(evidence)
+                ? (evidence as Record<string, unknown>).artistQualification
+                : null;
+
+            if (
+              !qualification ||
+              typeof qualification !== "object" ||
+              Array.isArray(qualification)
+            ) {
+              return (
+                <section className="rounded-xl border border-white/10 bg-black/20 p-4">
+                  <p className="text-xs font-semibold text-emerald-400">
+                    ARTIST QUALIFICATION
+                  </p>
+                  <p className="mt-2 text-sm text-zinc-400">
+                    No qualification recorded for this artist yet.
+                  </p>
+                </section>
+              );
+            }
+
+            const q = qualification as Record<string, unknown>;
+
+            const score =
+              typeof q.score === "number" &&
+              Number.isFinite(q.score)
+                ? Math.max(0, Math.min(100, q.score))
+                : 0;
+
+            const criteria =
+              q.criteria &&
+              typeof q.criteria === "object" &&
+              !Array.isArray(q.criteria)
+                ? q.criteria as Record<string, unknown>
+                : {};
+
+            const assessedAt =
+              typeof q.assessedAt === "string"
+                ? new Date(q.assessedAt)
+                : null;
+
+            return (
+              <section className="space-y-4 rounded-xl border border-emerald-500/20 bg-black/20 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold tracking-wider text-emerald-400">
+                      ARTIST RECRUITER
+                    </p>
+                    <h3 className="mt-2 font-semibold">
+                      Artist qualification
+                    </h3>
+                    <p className="mt-1 text-xs text-zinc-400">
+                      Recorded manual assessment
+                    </p>
+                  </div>
+
+                  <div className="text-right">
+                    <p className="text-2xl font-semibold text-emerald-400">
+                      {score}/100
+                    </p>
+                    <p className="text-xs text-zinc-400">
+                      {score >= 70 ? "HIGH" : score >= 40 ? "MEDIUM" : "LOW"} PRIORITY
+                    </p>
+                  </div>
+                </div>
+
+                <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-emerald-400"
+                    style={{ width: `${score}%` }}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  {([
+                    ["independent", "Independent artist", 30],
+                    ["activeRelease", "Active music release", 30],
+                    ["seekingPromotion", "Seeking music promotion", 30],
+                    ["professionalPresence", "Professional presence", 10],
+                  ] as const).map(([key, label, points]) => (
+                    <div key={key}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-white/10 p-3 text-sm">
+                      <span>{label}</span>
+                      <span className={
+                        criteria[key] === true
+                          ? "text-emerald-400"
+                          : "text-zinc-500"
+                      }>
+                        {criteria[key] === true
+                          ? `+${points} pts`
+                          : "Unconfirmed"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {assessedAt &&
+                  Number.isFinite(assessedAt.getTime()) && (
+                    <p className="text-xs text-zinc-500">
+                      Assessed: {assessedAt.toLocaleDateString()}
+                    </p>
+                  )}
+
+                <p className="border-t border-white/10 pt-3 text-xs text-zinc-400">
+                  Commercial qualification does not verify identity,
+                  contact ownership or permission to send emails.
+                </p>
+              </section>
+            );
+          })()}
 
           <div className="rounded-xl bg-black/20 p-4">
             <p className="text-xs text-zinc-500">AGENT RECOMMENDATION</p>
