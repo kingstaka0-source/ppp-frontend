@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import CommercialContacts from "./CommercialContacts";
+import LeadVerification from "./LeadVerification";
 
 const API =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:3100";
@@ -349,6 +350,20 @@ export default function AgentControlClient() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function refreshVerifiedLead(leadId: string) {
+    setRefresh(value => value + 1);
+
+    const updated = await request<Detail>(
+      `/leads/${encodeURIComponent(leadId)}`
+    );
+
+    setDetail(current =>
+      current?.lead.id === leadId
+        ? updated
+        : current
+    );
   }
 
   async function recordAction(event: FormEvent<HTMLFormElement>) {
@@ -1113,6 +1128,14 @@ export default function AgentControlClient() {
             key={detail.lead.id}
             leadId={detail.lead.id}
             leadStatus={detail.lead.status}
+          />
+
+          <LeadVerification
+            key={`verification-${detail.lead.id}`}
+            lead={detail.lead}
+            onUpdated={() =>
+              refreshVerifiedLead(detail.lead.id)
+            }
           />
 
           {detail.lead.evidence != null && (
