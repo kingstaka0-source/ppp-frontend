@@ -1,6 +1,9 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
+import BusinessEmailWorkspace, {
+  type ReplyReference,
+} from "./BusinessEmailWorkspace";
 import CommercialReplyPanel, {
   type SenderAddress,
   type SenderRecognition,
@@ -23,6 +26,9 @@ type MailMessage = {
 };
 
 type MessageDetail = {
+  uidValidity?: string;
+  messageId?: string | null;
+  replyToAddresses?: SenderAddress[];
   fromAddresses?: SenderAddress[];
   recognition?: SenderRecognition;
   uid: number;
@@ -80,6 +86,8 @@ export default function MailboxClient() {
   const { getToken, isLoaded, isSignedIn } = useAuth();
 
   const [inbox, setInbox] = useState<Inbox | null>(null);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [replyReference, setReplyReference] = useState<ReplyReference | undefined>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -302,6 +310,31 @@ export default function MailboxClient() {
             BUSINESS COMMUNICATION
           </p>
 
+          <button
+            type="button"
+            className="mb-3 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-emerald-400"
+            onClick={() => {
+              setReplyReference(undefined);
+              setWorkspaceOpen(true);
+            }}
+          >
+            + Compose / Drafts
+          </button>
+
+          {workspaceOpen && (
+            <div className="fixed inset-0 z-[100] overflow-y-auto bg-black/80 p-4 backdrop-blur-sm md:p-8">
+              <div className="mx-auto max-w-4xl">
+                <BusinessEmailWorkspace
+                  reply={replyReference}
+                  onClose={() => {
+                    setWorkspaceOpen(false);
+                    setReplyReference(undefined);
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
           <h1 className="mt-2 text-3xl font-bold md:text-4xl">
             Business Inbox
           </h1>
@@ -313,7 +346,7 @@ export default function MailboxClient() {
 
         <div className="flex flex-wrap items-center gap-3">
           <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-400">
-            Read-only
+            Manual sending only
           </span>
 
           <button
@@ -552,6 +585,40 @@ export default function MailboxClient() {
                     {selectedMessage.text}
                   </div>
 
+                  {selectedMessage.uidValidity &&
+                    selectedMessage.messageId &&
+                    (
+                      selectedMessage.replyToAddresses?.length
+                        ? selectedMessage.replyToAddresses.length === 1
+                        : selectedMessage.fromAddresses?.length === 1
+                    ) && (
+                      <button
+                        type="button"
+                        className="rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-emerald-400"
+                        onClick={() => {
+                          const addresses =
+                            selectedMessage.replyToAddresses?.length
+                              ? selectedMessage.replyToAddresses
+                              : selectedMessage.fromAddresses || [];
+
+                          setReplyReference({
+                            uid: selectedMessage.uid,
+                            uidValidity: selectedMessage.uidValidity!,
+                            subject: /^re:/i.test(selectedMessage.subject)
+                              ? selectedMessage.subject
+                              : `Re: ${selectedMessage.subject}`,
+                            recipient: addresses[0].address,
+                            leadId: selectedMessage.recognition?.lead?.id,
+                          });
+
+                          closeMessage();
+                          setWorkspaceOpen(true);
+                        }}
+                      >
+                        Reply to email
+                      </button>
+                    )}
+
                   <CommercialReplyPanel
                     key={selectedMessage.uid}
                     sender={selectedMessage.from}
@@ -572,7 +639,7 @@ export default function MailboxClient() {
             </div>
 
             <footer className="border-t border-white/10 p-4 text-xs text-zinc-500">
-              Secure plain-text viewer. Read-only access.
+              Secure plain-text viewer. Incoming messages remain read-only.
               External images and automatic sending are disabled.
             </footer>
 
@@ -586,8 +653,8 @@ export default function MailboxClient() {
         </p>
 
         <p className="mt-2">
-          This mailbox is read-only. Messages are retrieved directly
-          from Porkbun. No message content is stored by this feature.
+          Incoming messages are retrieved directly from Porkbun.
+          Outgoing drafts and send records are stored in TuneReach.
           Automatic commercial sending is disabled.
         </p>
 

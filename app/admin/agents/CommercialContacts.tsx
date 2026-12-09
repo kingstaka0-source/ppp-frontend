@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
+import BusinessEmailWorkspace from "../mailbox/BusinessEmailWorkspace";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
@@ -32,6 +33,7 @@ export default function CommercialContacts({
   leadStatus: string;
 }) {
   const { getToken } = useAuth();
+  const [composeContact, setComposeContact] = useState<Contact | null>(null);
 
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
@@ -236,6 +238,19 @@ export default function CommercialContacts({
             </p>
           )}
 
+          {composeContact && (
+            <div className="fixed inset-0 z-[100] overflow-y-auto bg-black/80 p-4 backdrop-blur-sm md:p-8">
+              <div className="mx-auto max-w-4xl">
+                <BusinessEmailWorkspace
+                  key={composeContact.id}
+                  initialLeadId={leadId}
+                  initialRecipient={composeContact.email}
+                  onClose={() => setComposeContact(null)}
+                />
+              </div>
+            </div>
+          )}
+
           {contacts.map(contact => (
             <div
               key={contact.id}
@@ -262,6 +277,19 @@ export default function CommercialContacts({
                     ? "Confirmed"
                     : "Unconfirmed"}
                 </span>
+
+                {contact.active &&
+                  contact.confirmedAt &&
+                  !["DO_NOT_CONTACT", "NOT_INTERESTED"].includes(leadStatus) && (
+                    <button
+                      type="button"
+                      className={primary}
+                      disabled={busy || loading}
+                      onClick={() => setComposeContact(contact)}
+                    >
+                      Compose Email
+                    </button>
+                  )}
 
                 {contact.active && (
                   <button
