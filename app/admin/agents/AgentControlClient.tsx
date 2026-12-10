@@ -171,6 +171,13 @@ export default function AgentControlClient() {
   const [name, setName] = useState("");
   const [leadType, setLeadType] = useState("CURATOR");
   const [sourceUrl, setSourceUrl] = useState("");
+  const [relationshipSource, setRelationshipSource] = useState(
+    "INDEPENDENT_ONLINE_RESEARCH"
+  );
+  const [relationshipNote, setRelationshipNote] = useState("");
+
+  const onlineResearch =
+    relationshipSource === "INDEPENDENT_ONLINE_RESEARCH";
   const [priority, setPriority] = useState("MEDIUM");
   const [sourceConfirmed, setSourceConfirmed] = useState(false);
 
@@ -306,7 +313,12 @@ export default function AgentControlClient() {
 
   async function registerLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !sourceConfirmed) return;
+    if (
+      busy ||
+      !sourceConfirmed ||
+      (onlineResearch && !sourceUrl.trim()) ||
+      (!onlineResearch && !relationshipNote.trim())
+    ) return;
 
     setBusy(true);
     setError("");
@@ -318,7 +330,9 @@ export default function AgentControlClient() {
         body: JSON.stringify({
           name,
           leadType,
-          sourceUrl,
+          sourceUrl: sourceUrl.trim(),
+          relationshipSource,
+          relationshipNote: relationshipNote.trim(),
           priority: leadType === "ARTIST" ? artistPriority : leadType === "CURATOR" ? curatorPriority : priority,
           sourceConfirmed,
           ...(leadType === "ARTIST" ? { artistQualification } : {}),
@@ -328,6 +342,8 @@ export default function AgentControlClient() {
 
       setName("");
       setSourceUrl("");
+      setRelationshipSource("INDEPENDENT_ONLINE_RESEARCH");
+      setRelationshipNote("");
       setSourceConfirmed(false);
       setArtistQualification({
         independent: false,
@@ -555,7 +571,7 @@ export default function AgentControlClient() {
                 </h3>
                 <p className="mt-1 text-xs text-zinc-400">
                   Select only criteria supported by information
-                  you have independently obtained.
+                  you can substantiate through your recorded relationship or independent research.
                 </p>
               </div>
 
@@ -621,7 +637,7 @@ export default function AgentControlClient() {
                 </h3>
                 <p className="mt-1 text-xs text-zinc-400">
                   Select only criteria supported by information
-                  you have independently obtained.
+                  you can substantiate through your recorded relationship or independent research.
                 </p>
               </div>
 
@@ -676,19 +692,88 @@ export default function AgentControlClient() {
             </section>
           )}
 
-          <label className="block text-sm text-zinc-400">
-            Official website or profile URL
-            <input required type="url" maxLength={500}
-              className={field} placeholder="https://..."
-              value={sourceUrl}
-              onChange={e => setSourceUrl(e.target.value)} />
-          </label>
+          <section className="space-y-4 rounded-xl border border-emerald-500/20 bg-black/20 p-4">
+            <div>
+              <p className="text-xs font-semibold tracking-wider text-emerald-400">
+                RELATIONSHIP INTELLIGENCE
+              </p>
+              <h3 className="mt-2 font-semibold">
+                Relationship source
+              </h3>
+              <p className="mt-1 text-xs text-zinc-400">
+                Record how you know this person or organisation.
+              </p>
+            </div>
+
+            <label className="block text-sm text-zinc-400">
+              How did you establish this relationship?
+              <select
+                className={field}
+                value={relationshipSource}
+                onChange={e => {
+                  setRelationshipSource(e.target.value);
+                  setSourceConfirmed(false);
+                }}
+              >
+                <option value="EXISTING_PERSONAL_RELATIONSHIP">
+                  Existing personal relationship
+                </option>
+                <option value="PREVIOUS_COLLABORATION">
+                  Previous collaboration
+                </option>
+                <option value="DIRECT_BUSINESS_CORRESPONDENCE">
+                  Direct business correspondence
+                </option>
+                <option value="REFERRAL_OR_INTRODUCTION">
+                  Referral or introduction
+                </option>
+                <option value="MUSIC_INDUSTRY_EVENT">
+                  Music industry event
+                </option>
+                <option value="INDEPENDENT_ONLINE_RESEARCH">
+                  Independent online research
+                </option>
+              </select>
+            </label>
+
+            <label className="block text-sm text-zinc-400">
+              Relationship context {onlineResearch ? "(optional)" : "(required)"}
+              <textarea
+                required={!onlineResearch}
+                maxLength={2000}
+                rows={4}
+                className={field}
+                placeholder="Describe how you know this person and the relevant business context."
+                value={relationshipNote}
+                onChange={e => setRelationshipNote(e.target.value)}
+              />
+            </label>
+
+            <label className="block text-sm text-zinc-400">
+              Official website or profile URL {onlineResearch ? "(required)" : "(optional)"}
+              <input
+                required={onlineResearch}
+                type="url"
+                maxLength={500}
+                className={field}
+                placeholder="https://..."
+                value={sourceUrl}
+                onChange={e => setSourceUrl(e.target.value)}
+              />
+            </label>
+
+            <p className="text-xs text-zinc-400">
+              A personal relationship or previous collaboration
+              does not automatically grant marketing permission.
+            </p>
+          </section>
 
           <label className="flex items-start gap-3 text-sm text-zinc-300">
             <input type="checkbox" required checked={sourceConfirmed}
               onChange={e => setSourceConfirmed(e.target.checked)} />
-            I independently obtained this information and have a
-            legitimate basis and permission where required to store it.
+            I confirm that the recorded source and information are accurate,
+            that I have a legitimate basis to store them, and that any
+            required permissions have been obtained.
           </label>
 
           <p className="text-xs text-zinc-500">
@@ -696,7 +781,12 @@ export default function AgentControlClient() {
             or consent to receive emails.
           </p>
 
-          <button className={primary} disabled={busy || !sourceConfirmed}>
+          <button className={primary} disabled={
+            busy ||
+            !sourceConfirmed ||
+            (onlineResearch && !sourceUrl.trim()) ||
+            (!onlineResearch && !relationshipNote.trim())
+          }>
             Save lead
           </button>
         </form>
