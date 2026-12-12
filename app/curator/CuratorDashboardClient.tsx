@@ -151,6 +151,20 @@ export default function CuratorDashboardClient() {
                         <p className="mt-2 text-zinc-400">
                             Sign in to TuneReach to access your curator dashboard.
                         </p>
+                        <div className="mt-6 flex flex-wrap gap-3">
+                            <a
+                                href="/curator/sign-in"
+                                className="rounded-full bg-[#1ed760] px-6 py-3 font-bold text-black"
+                            >
+                                Curator Login
+                            </a>
+                            <a
+                                href="/curator/sign-up"
+                                className="rounded-full border border-white/20 px-6 py-3 font-bold text-white"
+                            >
+                                Join as a Curator
+                            </a>
+                        </div>
                     </div>
                 ) : needsVerification ? (
                     <div className="rounded-3xl border border-white/10 bg-zinc-950 p-8">
@@ -206,6 +220,12 @@ export default function CuratorDashboardClient() {
                         <section className="rounded-3xl border border-white/10 bg-zinc-950 p-6">
                             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                                 <h2 className="text-2xl font-bold">My Playlists</h2>
+                                <a
+                                    href="/curator/claim"
+                                    className="inline-flex items-center justify-center rounded-xl bg-[#1ed760] px-4 py-2.5 text-sm font-bold text-black transition hover:bg-[#1fef6d]"
+                                >
+                                    + Add Playlist
+                                </a>
                                 <span className="text-sm text-zinc-400">
                                     {data.playlists.length} verified
                                 </span>

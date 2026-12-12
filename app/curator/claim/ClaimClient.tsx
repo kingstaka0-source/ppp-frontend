@@ -8,78 +8,33 @@ import { useSearchParams } from "next/navigation";
 const API =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:3100";
 
-type Claim = {
-  id: string;
-  status: "PENDING" | "VERIFIED" | "REJECTED";
+const messages: Record<string, string> = {
+  verified: "Your Spotify playlist has been verified successfully.",
+  "already-verified": "This playlist is already verified on your account.",
+  "already-claimed": "This playlist is already claimed by another account.",
+  "owner-mismatch": "The Spotify account you used does not own this playlist.",
+  cancelled: "Spotify verification was cancelled.",
+  "owner-unavailable": "Spotify owner information is unavailable.",
+  "not-pending": "This claim is no longer pending verification.",
+  "requires-review": "This playlist requires manual review before it can be claimed.",
 };
-
-const TEST_PLAYLIST_ID = "cmw3crg5x0002xs6ps2lrznkz";
 
 export default function ClaimClient() {
   const { getToken, isSignedIn, isLoaded } = useAuth();
   const params = useSearchParams();
 
   const verification = params.get("spotifyVerification");
-  const returnedClaimId = params.get("claimId");
+  const claimId = params.get("claimId");
 
-  const [claim, setClaim] = useState<Claim | null>(null);
+  const [playlistUrl, setPlaylistUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function authenticatedPost(
-    path: string,
-    body?: Record<string, string>
-  ) {
-    const token = await getToken();
-
-    if (!token) {
-      throw new Error("Please sign in to TuneReach first.");
-    }
-
-    const response = await fetch(`${API}${path}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
-
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      throw new Error(
-        data.message || data.error || `Request failed (${response.status})`
-      );
-    }
-
-    return data;
-  }
-
-  async function createClaim() {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const result = await authenticatedPost("/curator-claims", {
-        playlistId: TEST_PLAYLIST_ID,
-      });
-
-      setClaim(result.claim);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not create claim."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-
   async function verifyWithSpotify() {
-    const claimId = claim?.id || returnedClaimId;
+    const url = playlistUrl.trim();
 
-    if (!claimId) {
-      setError("Create a playlist claim first.");
+    if (!url) {
+      setError("Please enter your Spotify playlist URL.");
       return;
     }
 
@@ -87,18 +42,37 @@ export default function ClaimClient() {
     setError(null);
 
     try {
-      const result = await authenticatedPost(
-        `/curator-claims/${encodeURIComponent(claimId)}/spotify/start`
-      );
+      const token = await getToken();
+
+      if (!token) {
+        throw new Error("Please sign in to TuneReach first.");
+      }
+
+      const response = await fetch(`${API}/curator-claims/prepare`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ playlistUrl: url }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || data.error || `Request failed (${response.status})`
+        );
+      }
 
       if (
-        typeof result.url !== "string" ||
-        !result.url.startsWith("https://accounts.spotify.com/authorize?")
+        typeof data.url !== "string" ||
+        !data.url.startsWith("https://accounts.spotify.com/authorize?")
       ) {
         throw new Error("Invalid Spotify authorization URL.");
       }
 
-      window.location.assign(result.url);
+      window.location.assign(data.url);
     } catch (err) {
       setError(
         err instanceof Error
@@ -109,65 +83,59 @@ export default function ClaimClient() {
     }
   }
 
-  const messages: Record<string, string> = {
-    verified: "Spotify ownership verification completed successfully.",
-    "owner-mismatch":
-      "This Spotify account does not own the selected playlist.",
-    cancelled: "Spotify verification was cancelled.",
-    "owner-unavailable":
-      "Spotify owner information is unavailable for this playlist.",
-    "not-pending": "This claim is no longer pending verification.",
-  };
-
   return (
     <main className="min-h-screen bg-[#090b0a] px-5 py-12 text-white">
       <div className="mx-auto max-w-3xl">
-        <div className="mb-8">
+                <header className="mb-10 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
+          <a href="/for-curators">
+            <img
+              src="/brand/logo.svg"
+              alt="TuneReach"
+              className="h-10 w-auto max-w-[190px]"
+            />
+          </a>
+          <a href="/curator" className="text-sm font-bold text-green-400">
+            Curator Dashboard
+          </a>
+        </header>
+<div className="mb-8">
           <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#1ed760]">
             TuneReach Curator
           </p>
 
           <h1 className="mt-3 text-4xl font-black">
-            Verify Playlist Ownership
+            Connect Your Spotify Playlist
           </h1>
 
           <p className="mt-4 text-zinc-400">
-            Claim your Spotify playlist and verify ownership securely
-            through your Spotify account.
+            Connect your Spotify playlist securely to TuneReach.
+            Verify ownership to access your curator dashboard and
+            manage music submissions.
           </p>
         </div>
 
         <section className="rounded-3xl border border-white/10 bg-zinc-950 p-7">
-          <div className="mb-6">
-            <p className="text-sm text-zinc-500">Selected playlist</p>
-            <h2 className="mt-2 text-2xl font-bold">OUR MUSIC</h2>
-            <p className="mt-1 text-sm text-zinc-400">
-              Spotify owner: King Staka
-            </p>
-          </div>
-
           {verification && (
             <div
               role="status"
               className={`mb-6 rounded-2xl border p-4 ${
-                verification === "verified"
+                verification === "verified" ||
+                verification === "already-verified"
                   ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
                   : "border-amber-400/30 bg-amber-400/10 text-amber-200"
               }`}
             >
-              {messages[verification] ||
-                "Spotify verification returned an unknown result."}
-            </div>
-          )}
+              <p>{messages[verification] || "Spotify verification returned an unknown result."}</p>
 
-          {claim && (
-            <div className="mb-6 rounded-2xl border border-white/10 bg-white/5 p-4">
-              <p className="text-sm text-zinc-400">
-                Claim status
-              </p>
-              <p className="mt-1 font-bold text-[#1ed760]">
-                {claim.status}
-              </p>
+              {(verification === "verified" ||
+                verification === "already-verified") && (
+                <a
+                  href="/curator"
+                  className="mt-3 inline-block font-bold text-[#1ed760] underline"
+                >
+                  Open Curator Dashboard
+                </a>
+              )}
             </div>
           )}
 
@@ -183,32 +151,68 @@ export default function ClaimClient() {
           {!isLoaded ? (
             <p className="text-zinc-400">Checking account...</p>
           ) : !isSignedIn ? (
-            <p className="text-amber-300">
-              Sign in to TuneReach before claiming a playlist.
+            <div className="space-y-5"><p className="text-zinc-300">
+              Create your curator account or sign in to continue.
             </p>
-          ) : (
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={createClaim}
-                disabled={loading || claim?.status === "VERIFIED"}
-                className="rounded-2xl bg-[#1ed760] px-6 py-3 font-bold text-black transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {loading ? "Processing..." : "Claim Playlist"}
-              </button>
-
-              {(claim?.status === "PENDING" ||
-                (returnedClaimId && verification !== "verified")) && (
-                <button
-                  type="button"
-                  onClick={verifyWithSpotify}
-                  disabled={loading}
-                  className="rounded-2xl border border-white/15 bg-white/5 px-6 py-3 font-bold text-white transition hover:bg-white/10 disabled:opacity-50"
+              <div className="flex flex-wrap gap-3">
+                <a
+                  href="/curator/sign-up"
+                  className="rounded-full bg-[#1ed760] px-6 py-3 font-black text-black"
                 >
-                  Verify with Spotify
-                </button>
-              )}
+                  Join as a Curator
+                </a>
+                <a
+                  href="/curator/sign-in"
+                  className="rounded-full border border-white/20 px-6 py-3 font-bold text-white"
+                >
+                  Curator Login
+                </a>
+              </div>
             </div>
+          ) : (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void verifyWithSpotify();
+              }}
+            >
+              <label
+                htmlFor="spotify-playlist-url"
+                className="block text-sm font-semibold text-zinc-300"
+              >
+                Spotify Playlist URL
+              </label>
+
+              <input
+                id="spotify-playlist-url"
+                type="url"
+                value={playlistUrl}
+                onChange={(event) => setPlaylistUrl(event.target.value)}
+                placeholder="https://open.spotify.com/playlist/..."
+                required
+                disabled={loading}
+                className="mt-3 w-full rounded-2xl border border-white/15 bg-[#111512] px-4 py-4 text-white outline-none placeholder:text-zinc-600 focus:border-[#1ed760] disabled:opacity-50"
+              />
+
+              <p className="mt-3 text-sm text-zinc-500">
+                Paste the link to a Spotify playlist you own.
+                Spotify will ask you to confirm your identity.
+              </p>
+
+              <button
+                type="submit"
+                disabled={loading || !playlistUrl.trim()}
+                className="mt-7 rounded-2xl bg-[#1ed760] px-6 py-3 font-bold text-black transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {loading ? "Connecting to Spotify..." : "Verify with Spotify"}
+              </button>
+            </form>
+          )}
+
+          {claimId && verification === "verified" && (
+            <p className="mt-5 text-xs text-zinc-600">
+              Verification reference: {claimId}
+            </p>
           )}
         </section>
       </div>

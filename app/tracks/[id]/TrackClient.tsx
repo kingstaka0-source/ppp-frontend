@@ -140,6 +140,7 @@ export default function TrackClient({ trackId }: TrackClientProps) {
   const [track, setTrack] = useState<TrackResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showAllMatches, setShowAllMatches] = useState(false);
   const [matches, setMatches] = useState<MatchResponse[]>([]);
   const [selectedMatches, setSelectedMatches] = useState<string[]>([]);
 
@@ -1163,11 +1164,23 @@ const hasAudioFeatures =
       <h3 className="text-lg font-black">Top playlist matches</h3>
 
       <span className="text-sm text-white/40">
-        Showing {Math.min(matches.length, 10)} of {matches.length}
+        Showing {showAllMatches ? matches.length : Math.min(matches.length, 10)} of {matches.length}
       </span>
     </div>
 
-    {matches.slice(0, 10).map((match) => (
+    {matches.length > 10 && (
+      <button
+        type="button"
+        onClick={() => setShowAllMatches((current) => !current)}
+        className="w-full rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-4 py-3 text-sm font-bold text-emerald-300 transition hover:bg-emerald-400/20"
+      >
+        {showAllMatches
+          ? "Show fewer matches"
+          : `Show all ${matches.length} matches`}
+      </button>
+    )}
+
+    {(showAllMatches ? matches : matches.slice(0, 10)).map((match) => (
       <div
         key={match.id}
         className="rounded-2xl border border-white/10 bg-white/[0.035] p-4"
@@ -1201,7 +1214,7 @@ const hasAudioFeatures =
         ) : (
           <div className="mb-4">
             <span className="text-sm font-bold text-white/40">
-              Manual contact only
+              {match.playlist?.curator?.canSubmit ? "Accepts in-app submissions" : "Manual contact only"}
             </span>
           </div>
         )}
@@ -1245,7 +1258,7 @@ const hasAudioFeatures =
                 </span>
               )}
 
-              {!match.playlist?.curator?.canEmail &&
+              {!match.playlist?.curator?.canSubmit && !match.playlist?.curator?.canEmail &&
                 !match.playlist?.curator?.submissionUrl &&
                 !match.playlist?.curator?.instagramUrl &&
                 !match.playlist?.curator?.websiteUrl && (

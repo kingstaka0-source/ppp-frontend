@@ -361,7 +361,7 @@ export default function CuratorSubmissionsClient() {
                         href="/curator"
                         className="text-sm font-semibold text-zinc-400 hover:text-[#1ed760]"
                     >
-                        â† Back to Curator Dashboard
+                        &#8592; Back to Curator Dashboard
                     </a>
 
                     <p className="mt-7 text-sm font-bold uppercase tracking-[0.2em] text-[#1ed760]">

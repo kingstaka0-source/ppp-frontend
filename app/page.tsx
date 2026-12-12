@@ -137,7 +137,7 @@ export default function HomePage() {
               <a href="#pricing" className="hover:text-green-300">
                 Pricing
               </a>
-              <Link href="/curator/claim" className="text-green-400 hover:text-green-300">
+              <Link href="/for-curators" className="text-green-400 hover:text-green-300">
                 For Curators
               </Link>
               <a href="#faq" className="hover:text-green-300">
@@ -289,17 +289,17 @@ export default function HomePage() {
 
             <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
               <Link
-                href="/curator/claim"
+                href="/for-curators"
                 className="rounded-full bg-green-500 px-6 py-3 text-center text-sm font-black text-black transition hover:bg-green-400"
               >
-                Claim Your Playlist
+                Explore TuneReach for Curators
               </Link>
 
               <Link
-                href="/curator"
+                href="/curator/sign-in"
                 className="rounded-full border border-white/20 px-6 py-3 text-center text-sm font-bold text-white transition hover:border-green-400/50 hover:bg-white/10"
               >
-                Curator Dashboard
+                Curator Login
               </Link>
             </div>
           </div>
