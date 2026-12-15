@@ -9,6 +9,7 @@ const API =
 
 type Lead = {
   id: string;
+  sourceType?: string;
   status: string;
   identityVerified: boolean;
   contactVerified: boolean;
@@ -85,6 +86,8 @@ export default function LeadVerification({
     steps.filter(step => step.done).length;
 
   const editable =
+    (lead.sourceType === "MANUAL" ||
+      lead.sourceType === "FIRST_PARTY") &&
     ["PENDING_REVIEW", "VERIFIED"].includes(lead.status) &&
     !lead.outreachAllowed;
 
@@ -93,6 +96,8 @@ export default function LeadVerification({
     : undefined;
 
   const canReject =
+    (lead.sourceType === "MANUAL" ||
+      lead.sourceType === "FIRST_PARTY") &&
     ["PENDING_REVIEW", "VERIFIED", "READY_FOR_OUTREACH"]
       .includes(lead.status) &&
     !lead.outreachAllowed;
@@ -116,6 +121,13 @@ export default function LeadVerification({
   }
 
   async function submitVerification() {
+    if (
+      lead.sourceType !== "MANUAL" &&
+      lead.sourceType !== "FIRST_PARTY"
+    ) {
+      setError("Commercial verification is unavailable for this source.");
+      return;
+    }
     const selectedStep = decision ?? currentStep?.key;
 
     if (
@@ -166,7 +178,9 @@ export default function LeadVerification({
 
       if (!response.ok || data.ok !== true) {
         throw new Error(
-          data.error || "Verification could not be saved."
+          data.error === "BRAVE_RESEARCH_ONLY"
+            ? "This is a research-only record. Commercial verification is unavailable."
+            : data.error || "Verification could not be saved."
         );
       }
 

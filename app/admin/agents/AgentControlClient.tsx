@@ -27,6 +27,7 @@ type Lead = {
   priority: string;
   status: string;
   sourceUrl?: string;
+  sourceType?: string;
   identityVerified: boolean;
   contactVerified: boolean;
   consentVerified: boolean;
@@ -52,6 +53,7 @@ type Run = {
   completedAt: string | null;
   apiRequests: number;
   candidatesFound: number;
+  report?: unknown;
   candidatesVerified: number;
   emailsSent: number;
   estimatedCostUsd: string | number;
@@ -60,6 +62,7 @@ type Run = {
 type Overview = {
   overview: {
     leads: number;
+    researchCandidates?: number;
     pendingTasks: number;
     runningTasks: number;
     completedRuns: number;
@@ -120,6 +123,38 @@ const transitions: Record<string, string[]> = {
   NOT_INTERESTED: ["DO_NOT_CONTACT"],
   DO_NOT_CONTACT: [],
 };
+
+function isCommercialLead(lead: Lead) {
+  return (
+    lead.sourceType === "MANUAL" ||
+    lead.sourceType === "FIRST_PARTY"
+  );
+}
+
+function isResearchOnly(lead: Lead) {
+  return lead.sourceType === "BRAVE_STORAGE_RIGHTS";
+}
+
+function researchMetric(
+  report: unknown,
+  key: "candidatesRegistered" | "duplicatesSkipped"
+): number | string {
+  if (
+    !report ||
+    typeof report !== "object" ||
+    Array.isArray(report)
+  ) {
+    return "-";
+  }
+
+  const value = (report as Record<string, unknown>)[key];
+
+  return (
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= 0
+  ) ? value : "-";
+}
 
 function format(value: string) {
   return value.replace(/_/g, " ");
@@ -385,7 +420,13 @@ export default function AgentControlClient() {
   async function recordAction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!detail || !action || !confirmed || busy) return;
+    if (
+      !detail ||
+      !isCommercialLead(detail.lead) ||
+      !action ||
+      !confirmed ||
+      busy
+    ) return;
 
     setBusy(true);
     setError("");
@@ -799,7 +840,13 @@ export default function AgentControlClient() {
       {!loading && data && tab === "overview" && data.overview && (
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[
-            ["Commercial leads", data.overview.leads],
+            [
+              "Commercial leads",
+              data.overview.researchCandidates === undefined
+                ? "-"
+                : data.overview.leads
+            ],
+            ["Research candidates", data.overview.researchCandidates ?? "-"],
             ["Pending tasks", data.overview.pendingTasks],
             ["Running tasks", data.overview.runningTasks],
             ["Awaiting review", data.waitingReview],
@@ -838,7 +885,15 @@ export default function AgentControlClient() {
                     <td className="p-3 font-semibold">{lead.name}</td>
                     <td className="p-3">{lead.leadType}</td>
                     <td className="p-3">{lead.priority}</td>
-                    <td className="p-3"><Status value={lead.status} /></td>
+                    <td className="p-3">
+                      <Status value={
+                        isResearchOnly(lead)
+                          ? "RESEARCH_ONLY"
+                          : isCommercialLead(lead)
+                            ? lead.status
+                            : "RESTRICTED_SOURCE"
+                      } />
+                    </td>
                     <td className="p-3">
                       <button className={button} disabled={busy}
                         onClick={() => inspectLead(lead.id)}>Review</button>
@@ -896,7 +951,7 @@ export default function AgentControlClient() {
             <table className="w-full min-w-[750px] text-left text-sm">
               <thead className="text-xs text-zinc-500">
                 <tr>
-                  {["Agent", "Started", "Status", "API requests", "Candidates", "Emails", "API cost"].map(label => (
+                  {["Agent", "Started", "Status", "API requests", "Found", "New", "Duplicates", "Emails", "API cost"].map(label => (
                     <th key={label} className="p-3">{label}</th>
                   ))}
                 </tr>
@@ -909,6 +964,16 @@ export default function AgentControlClient() {
                     <td className="p-3"><Status value={run.status} /></td>
                     <td className="p-3">{run.apiRequests}</td>
                     <td className="p-3">{run.candidatesFound}</td>
+                    <td className="p-3">
+                      {run.agent === "LEAD_RESEARCHER"
+                        ? researchMetric(run.report, "candidatesRegistered")
+                        : "-"}
+                    </td>
+                    <td className="p-3">
+                      {run.agent === "LEAD_RESEARCHER"
+                        ? researchMetric(run.report, "duplicatesSkipped")
+                        : "-"}
+                    </td>
                     <td className="p-3">{run.emailsSent}</td>
                     <td className="p-3">${Number(run.estimatedCostUsd).toFixed(4)}</td>
                   </tr>
@@ -952,7 +1017,39 @@ export default function AgentControlClient() {
               onClick={() => setDetail(null)}>Close</button>
           </div>
 
-          <Status value={detail.lead.status} />
+          <Status value={
+            isResearchOnly(detail.lead)
+              ? "RESEARCH_ONLY"
+              : isCommercialLead(detail.lead)
+                ? detail.lead.status
+                : "RESTRICTED_SOURCE"
+          } />
+
+          {!isCommercialLead(detail.lead) && (
+            <section className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+              <p className="text-xs font-semibold tracking-wider text-amber-400">
+                {isResearchOnly(detail.lead)
+                  ? "RESEARCH ONLY"
+                  : "RESTRICTED SOURCE"}
+              </p>
+
+              <h3 className="font-semibold text-white">
+                Commercial actions unavailable
+              </h3>
+
+              <p className="text-sm leading-relaxed text-zinc-300">
+                This record cannot be used for commercial verification,
+                contact registration or outreach.
+              </p>
+
+              <p className="text-sm leading-relaxed text-zinc-400">
+                Any separate business relationship must be supported by
+                genuinely independent, permitted information.
+                Do not copy or reclassify restricted research data
+                into a commercial lead.
+              </p>
+            </section>
+          )}
 
           {detail.lead.sourceUrl && (
             <p className="break-all text-sm text-zinc-400">
@@ -1214,19 +1311,23 @@ export default function AgentControlClient() {
             </p>
           </div>
 
-          <CommercialContacts
-            key={detail.lead.id}
-            leadId={detail.lead.id}
-            leadStatus={detail.lead.status}
-          />
+          {isCommercialLead(detail.lead) && (
+            <>
+              <CommercialContacts
+                key={detail.lead.id}
+                leadId={detail.lead.id}
+                leadStatus={detail.lead.status}
+              />
 
-          <LeadVerification
-            key={`verification-${detail.lead.id}`}
-            lead={detail.lead}
-            onUpdated={() =>
-              refreshVerifiedLead(detail.lead.id)
-            }
-          />
+              <LeadVerification
+                key={`verification-${detail.lead.id}`}
+                lead={detail.lead}
+                onUpdated={() =>
+                  refreshVerifiedLead(detail.lead.id)
+                }
+              />
+            </>
+          )}
 
           {detail.lead.evidence != null && (
             <details className="rounded-lg border border-white/10 p-3">
@@ -1239,7 +1340,8 @@ export default function AgentControlClient() {
             </details>
           )}
 
-          {(transitions[detail.lead.status] || []).length > 0 && (
+          {isCommercialLead(detail.lead) &&
+            (transitions[detail.lead.status] || []).length > 0 && (
             <form onSubmit={recordAction} className="space-y-4 border-t border-white/10 pt-5">
               <h3 className="font-semibold">Record commercial action</h3>
 
