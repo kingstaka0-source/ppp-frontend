@@ -128,7 +128,7 @@ export default function HomePage() {
               </span>
             </div>
 
-            <div className="hidden items-center gap-8 text-sm font-semibold text-white/80 md:flex">
+            <div className="hidden items-center gap-3 text-sm font-semibold text-white/80 md:flex xl:gap-6">
               <a href="#features" className="hover:text-green-300">
                 Features
               </a>
@@ -141,6 +141,7 @@ export default function HomePage() {
               <Link href="/for-curators" className="text-green-400 hover:text-green-300">
                 For Curators
               </Link>
+              <Link href="/articles" className="hover:text-green-300">Guides</Link>
               <a href="#faq" className="hover:text-green-300">
                 FAQ
               </a>
@@ -757,6 +758,7 @@ export default function HomePage() {
           </div>
 
           <div className="flex flex-wrap justify-center gap-6">
+            <Link href="/articles" className="hover:text-white">Guides</Link>
             <a href="/privacy" className="hover:text-white">
               Privacy Policy
             </a>

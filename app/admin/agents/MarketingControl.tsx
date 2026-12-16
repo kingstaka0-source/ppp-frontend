@@ -40,6 +40,27 @@ type DraftResult = {
   draft: MarketingDraft;
 };
 
+type Publication = {
+  draftId: string;
+  slug: string;
+  sourceRevision: number;
+  publishedAt: string;
+  unpublishedAt: string | null;
+};
+
+type PublicationList = {
+  ok: boolean;
+  publications: Publication[];
+};
+
+type PublicationResult = {
+  ok: boolean;
+  publication: Publication;
+  revision: number;
+};
+
+type PublicationState = "loading" | "ready" | "error";
+
 type RequestFunction = <T>(
   path?: string,
   body?: Record<string, unknown>
@@ -63,10 +84,14 @@ function format(value: string) {
 
 function DraftCard({
   draft,
+  publication,
+  publicationState,
   request,
   onUpdated
 }: {
   draft: MarketingDraft;
+  publication: Publication | undefined;
+  publicationState: PublicationState;
   request: RequestFunction;
   onUpdated: () => void;
 }) {
@@ -92,8 +117,48 @@ function DraftCard({
           mediaReviewed
     );
 
+  const isArticle = draft.contentType === "SEO_ARTICLE";
+  const isPublished = !!publication && publication.unpublishedAt === null;
+  const canPublish =
+    isArticle &&
+    publicationState === "ready" &&
+    !isPublished &&
+    draft.status === "APPROVED" &&
+    draft.materialStatus === "READY" &&
+    (draft.articleBody?.trim().length || 0) >= 250;
+
+  async function changePublication(action: "publish" | "unpublish") {
+    if (busy || editing || publicationState !== "ready") return;
+    if (action === "publish" ? !canPublish : !isPublished) return;
+
+    const confirmed = window.confirm(
+      action === "publish"
+        ? "Publish this approved article on the public TuneReach website? It will be accessible to visitors and search engines."
+        : "Unpublish this article? It will be removed from the public website and sitemap."
+    );
+    if (!confirmed) return;
+
+    setBusy(true);
+    setError("");
+
+    try {
+      await request<PublicationResult>(
+        "/" + encodeURIComponent(draft.id) + "/" + action,
+        { revision: draft.revision, confirmed: true }
+      );
+      onUpdated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Publication request failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function save() {
     if (busy) return;
+    if (isArticle && draft.status === "APPROVED" && !window.confirm(
+      "Saving changes returns this article to draft and withdraws any live version. Continue?"
+    )) return;
 
     setBusy(true);
     setError("");
@@ -135,7 +200,9 @@ function DraftCard({
     if (!window.confirm(
       action === "APPROVE"
         ? "Approve this draft? Nothing will be published automatically."
-        : "Reject this marketing draft?"
+        : isArticle
+          ? "Reject this article? Any published version will be withdrawn."
+          : "Reject this marketing draft?"
     )) return;
 
     setBusy(true);
@@ -287,6 +354,54 @@ function DraftCard({
             </p>
           )}
 
+          {isArticle && (
+            <div className="space-y-3 rounded-xl border border-white/10 bg-black/20 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-semibold">Website publication</h4>
+                {publicationState === "ready" && (
+                  <span className={isPublished ? "text-sm font-medium text-emerald-400" : "text-sm text-zinc-400"}>
+                    {isPublished ? "Published" : "Not published"}
+                  </span>
+                )}
+              </div>
+
+              {publicationState === "loading" ? (
+                <p className="text-sm text-zinc-400">Checking publication status...</p>
+              ) : publicationState === "error" ? (
+                <p className="text-sm text-amber-300">Publication status unavailable. Refresh to retry.</p>
+              ) : (
+                <>
+                  {isPublished ? (
+                    <>
+                      <a
+                        className="inline-block break-all text-sm text-emerald-400 underline"
+                        href={"https://www.tunereach.app/articles/" + encodeURIComponent(publication!.slug)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        View live article
+                      </a>
+                      <div>
+                        <button className={button} disabled={busy} onClick={() => changePublication("unpublish")}>
+                          Unpublish
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm text-zinc-400">
+                        {canPublish ? "Approved. Publish separately to make this article public." : "Approve the article before publishing."}
+                      </p>
+                      <button className={primary} disabled={busy || !canPublish} onClick={() => changePublication("publish")}>
+                        Publish article
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
           {draft.reviewNote && (
             <p className="text-sm text-zinc-400">
               Review note: {draft.reviewNote}
@@ -347,6 +462,8 @@ export default function MarketingControl() {
   const [view, setView] = useState<"drafts" | "media">("drafts");
   const [mediaBusy, setMediaBusy] = useState(false);
   const [drafts, setDrafts] = useState<MarketingDraft[]>([]);
+  const [publications, setPublications] = useState<Publication[]>([]);
+  const [publicationState, setPublicationState] = useState<PublicationState>("loading");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -365,7 +482,9 @@ export default function MarketingControl() {
       if (!token) throw new Error("Authentication required.");
 
       const response = await fetch(
-        `${API.replace(/\/$/, "")}${endpoint}${path}`,
+        API.replace(/\/$/, "") + (path === "/publications"
+          ? "/admin/agents/marketing/publications"
+          : endpoint + path),
         {
           method: body === undefined ? "GET" : "POST",
           cache: "no-store",
@@ -393,6 +512,28 @@ export default function MarketingControl() {
     },
     [getToken]
   );
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) return;
+
+    let active = true;
+    setPublicationState("loading");
+    setPublications([]);
+
+    void request<PublicationList>("/publications")
+      .then(result => {
+        if (!Array.isArray(result.publications)) throw new Error("Invalid publication response.");
+        if (active) {
+          setPublications(result.publications);
+          setPublicationState("ready");
+        }
+      })
+      .catch(() => {
+        if (active) setPublicationState("error");
+      });
+
+    return () => { active = false; };
+  }, [isLoaded, isSignedIn, request, refresh]);
 
   useEffect(() => {
     if (!isLoaded || !isSignedIn) return;
@@ -500,6 +641,8 @@ export default function MarketingControl() {
             <DraftCard
               key={`${draft.id}:${draft.revision}`}
               draft={draft}
+              publication={publications.find(item => item.draftId === draft.id)}
+              publicationState={publicationState}
               request={request}
               onUpdated={() => setRefresh(value => value + 1)}
             />
