@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://www.tunereach.app/" },
   title: "TuneReach | Smart Playlist Promotion",
   description:
     "TuneReach helps independent artists find playlist opportunities, generate personalized pitches, automate curator outreach and track campaign results.",
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
     title: "TuneReach | Smart Playlist Promotion",
     description:
       "Find playlists, generate Pitches, launch campaigns and track results from one dashboard.",
-    url: "https://tunereach.app",
+    url: "https://www.tunereach.app/",
     siteName: "TuneReach",
     images: [
       {

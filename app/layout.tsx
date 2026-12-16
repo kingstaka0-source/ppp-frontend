@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://tunereach.app"),
+  metadataBase: new URL("https://www.tunereach.app"),
 
   title: "TuneReach | Smart Playlist Promotion",
   description:
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "TuneReach | Smart Playlist Promotion",
     description: "Grow your Spotify career using smart playlist pitching.",
-    url: "https://tunereach.app",
+    url: "https://www.tunereach.app/",
     siteName: "TuneReach",
     images: [
       {

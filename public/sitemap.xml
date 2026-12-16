@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
-<urlset
-  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://tunereach.app/</loc>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
+    <loc>https://www.tunereach.app/</loc>
   </url>
-
   <url>
-    <loc>https://tunereach.app/pricing</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
+    <loc>https://www.tunereach.app/pricing</loc>
   </url>
-
+  <url>
+    <loc>https://www.tunereach.app/for-curators</loc>
+  </url>
+  <url>
+    <loc>https://www.tunereach.app/privacy</loc>
+  </url>
+  <url>
+    <loc>https://www.tunereach.app/terms</loc>
+  </url>
 </urlset>
