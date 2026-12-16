@@ -1,0 +1,535 @@
+"use client";
+
+import { useAuth } from "@clerk/nextjs";
+import { useCallback, useEffect, useState } from "react";
+import MarketingMediaLibrary, { MarketingAssetPreview } from "./MarketingMediaLibrary";
+
+const API =
+  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:3100";
+
+const endpoint = "/admin/agents/marketing/drafts";
+
+type MarketingDraft = {
+  id: string;
+  planDate: string;
+  audience: string;
+  contentType: string;
+  topic: string;
+  headline: string;
+  caption: string;
+  hashtags: string[];
+  callToAction: string;
+  destinationUrl: string;
+  assetKey: string | null;
+  articleBody: string | null;
+  materialStatus: string;
+  status: string;
+  revision: number;
+  reviewNote: string | null;
+};
+
+type DraftList = {
+  ok: boolean;
+  drafts: MarketingDraft[];
+  total: number;
+  pageSize: number;
+};
+
+type DraftResult = {
+  ok: boolean;
+  draft: MarketingDraft;
+};
+
+type RequestFunction = <T>(
+  path?: string,
+  body?: Record<string, unknown>
+) => Promise<T>;
+
+const panel =
+  "rounded-2xl border border-white/10 bg-[#141b17] p-5";
+
+const field =
+  "w-full rounded-lg border border-white/10 bg-[#090d0b] px-3 py-2.5 text-sm text-white";
+
+const button =
+  "rounded-lg border border-white/10 px-4 py-2 text-sm text-zinc-200 hover:bg-white/5 disabled:opacity-40";
+
+const primary =
+  "rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-black disabled:opacity-40";
+
+function format(value: string) {
+  return value.replace(/_/g, " ");
+}
+
+function DraftCard({
+  draft,
+  request,
+  onUpdated
+}: {
+  draft: MarketingDraft;
+  request: RequestFunction;
+  onUpdated: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const [headline, setHeadline] = useState(draft.headline);
+  const [caption, setCaption] = useState(draft.caption);
+  const [hashtags, setHashtags] = useState(draft.hashtags.join(" "));
+  const [articleBody, setArticleBody] = useState(draft.articleBody || "");
+  const [note, setNote] = useState("");
+  const [mediaReviewed, setMediaReviewed] = useState(false);
+
+  const canApprove =
+    draft.status === "DRAFT" &&
+    draft.materialStatus === "READY" &&
+    (
+      draft.contentType === "SEO_ARTICLE"
+        ? (draft.articleBody?.trim().length || 0) >= 250
+        : !!draft.assetKey &&
+          ["IMAGE", "SHORT_VIDEO"].includes(draft.contentType) &&
+          mediaReviewed
+    );
+
+  async function save() {
+    if (busy) return;
+
+    setBusy(true);
+    setError("");
+
+    try {
+      const body: Record<string, unknown> = {
+        revision: draft.revision,
+        headline,
+        caption,
+        hashtags: hashtags.split(/[\s,]+/).filter(Boolean)
+      };
+
+      if (draft.contentType === "SEO_ARTICLE" && articleBody.trim()) {
+        body.articleBody = articleBody;
+      }
+
+      if (draft.articleBody && !articleBody.trim()) {
+        throw new Error("The existing article cannot be saved empty.");
+      }
+
+      await request<DraftResult>(
+        `/${encodeURIComponent(draft.id)}/edit`,
+        body
+      );
+
+      setEditing(false);
+      onUpdated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Save failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function review(action: "APPROVE" | "REJECT") {
+    if (busy || editing) return;
+    if (action === "APPROVE" && !canApprove) return;
+
+    if (!window.confirm(
+      action === "APPROVE"
+        ? "Approve this draft? Nothing will be published automatically."
+        : "Reject this marketing draft?"
+    )) return;
+
+    setBusy(true);
+    setError("");
+
+    try {
+      await request<DraftResult>(
+        `/${encodeURIComponent(draft.id)}/review`,
+        {
+          revision: draft.revision,
+          action,
+          confirmed: true,
+          note
+        }
+      );
+
+      onUpdated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Review failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <article className={`${panel} space-y-4`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2 text-xs text-zinc-300">
+          {[draft.audience, draft.contentType, draft.materialStatus].map(
+            value => (
+              <span
+                key={value}
+                className="rounded-full border border-white/10 px-3 py-1"
+              >
+                {format(value)}
+              </span>
+            )
+          )}
+        </div>
+
+        <span className="text-sm font-medium text-emerald-400">
+          {format(draft.status)}
+        </span>
+      </div>
+
+      <p className="text-xs text-zinc-500">{draft.planDate}</p>
+
+      {editing ? (
+        <div className="space-y-3">
+          <label className="block text-sm text-zinc-400">
+            Headline
+            <input
+              className={field}
+              maxLength={200}
+              value={headline}
+              onChange={e => setHeadline(e.target.value)}
+            />
+          </label>
+
+          <label className="block text-sm text-zinc-400">
+            Caption
+            <textarea
+              className={field}
+              rows={4}
+              maxLength={2200}
+              value={caption}
+              onChange={e => setCaption(e.target.value)}
+            />
+          </label>
+
+          <label className="block text-sm text-zinc-400">
+            Hashtags
+            <input
+              className={field}
+              value={hashtags}
+              onChange={e => setHashtags(e.target.value)}
+            />
+          </label>
+
+          {draft.contentType === "SEO_ARTICLE" && (
+            <label className="block text-sm text-zinc-400">
+              Article
+              <textarea
+                className={field}
+                rows={12}
+                maxLength={20000}
+                value={articleBody}
+                onChange={e => setArticleBody(e.target.value)}
+              />
+            </label>
+          )}
+
+          <div className="flex gap-2">
+            <button className={primary} disabled={busy} onClick={save}>
+              Save draft
+            </button>
+            <button
+              className={button}
+              disabled={busy}
+              onClick={() => {
+                setHeadline(draft.headline);
+                setCaption(draft.caption);
+                setHashtags(draft.hashtags.join(" "));
+                setArticleBody(draft.articleBody || "");
+                setEditing(false);
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <h3 className="text-xl font-semibold">{draft.headline}</h3>
+          <p className="text-sm text-zinc-400">{draft.topic}</p>
+
+          <p className="whitespace-pre-wrap text-zinc-200">
+            {draft.caption}
+          </p>
+
+          <p className="break-words text-sm text-emerald-400">
+            {draft.hashtags.join(" ")}
+          </p>
+
+          {draft.articleBody && (
+            <div className="whitespace-pre-wrap rounded-xl bg-black/20 p-4 text-sm">
+              {draft.articleBody}
+            </div>
+          )}
+
+          <p className="text-sm text-zinc-400">
+            {draft.callToAction} - {draft.destinationUrl}
+          </p>
+
+          {draft.assetKey && (
+            <MarketingAssetPreview
+              assetKey={draft.assetKey}
+              contentType={draft.contentType}
+              available={draft.materialStatus === "READY"}
+              onReady={setMediaReviewed}
+            />
+          )}
+
+          {draft.materialStatus !== "READY" && (
+            <p className="rounded-lg border border-amber-500/20 p-3 text-sm text-amber-300">
+              {draft.contentType === "SEO_ARTICLE"
+                ? "The article must be completed before approval."
+                : "Media and usage rights must be connected before approval."}
+            </p>
+          )}
+
+          {draft.reviewNote && (
+            <p className="text-sm text-zinc-400">
+              Review note: {draft.reviewNote}
+            </p>
+          )}
+
+          <input
+            className={field}
+            placeholder="Optional review note"
+            maxLength={1000}
+            value={note}
+            onChange={e => setNote(e.target.value)}
+          />
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              className={button}
+              disabled={busy}
+              onClick={() => {
+                setMediaReviewed(false);
+                setEditing(true);
+              }}
+            >
+              Edit
+            </button>
+
+            <button
+              className={primary}
+              disabled={busy || !canApprove}
+              onClick={() => review("APPROVE")}
+            >
+              Approve
+            </button>
+
+            <button
+              className={button}
+              disabled={busy || draft.status === "REJECTED"}
+              onClick={() => review("REJECT")}
+            >
+              Reject
+            </button>
+          </div>
+        </>
+      )}
+
+      {error && (
+        <p role="alert" className="text-sm text-red-400">
+          {error}
+        </p>
+      )}
+    </article>
+  );
+}
+
+export default function MarketingControl() {
+  const { getToken, isLoaded, isSignedIn } = useAuth();
+
+  const [view, setView] = useState<"drafts" | "media">("drafts");
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [drafts, setDrafts] = useState<MarketingDraft[]>([]);
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [pageSize, setPageSize] = useState(50);
+  const [refresh, setRefresh] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const request: RequestFunction = useCallback(
+    async <T,>(
+      path = "",
+      body?: Record<string, unknown>
+    ): Promise<T> => {
+      const token = await getToken();
+
+      if (!token) throw new Error("Authentication required.");
+
+      const response = await fetch(
+        `${API.replace(/\/$/, "")}${endpoint}${path}`,
+        {
+          method: body === undefined ? "GET" : "POST",
+          cache: "no-store",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json"
+          },
+          ...(body === undefined
+            ? {}
+            : { body: JSON.stringify(body) })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.ok) {
+        throw new Error(
+          data.error === "MARKETING_REVISION_CONFLICT"
+            ? "This draft has changed. Refresh before editing."
+            : data.error || "Marketing request failed."
+        );
+      }
+
+      return data as T;
+    },
+    [getToken]
+  );
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) return;
+
+    let active = true;
+
+    async function load() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const query = new URLSearchParams({ page: String(page) });
+
+        if (status) query.set("status", status);
+
+        const result = await request<DraftList>(`?${query}`);
+
+        if (active) {
+          setDrafts(result.drafts);
+          setTotal(result.total);
+          setPageSize(result.pageSize);
+        }
+      } catch (err) {
+        if (active) {
+          setDrafts([]);
+          setError(err instanceof Error ? err.message : "Loading failed.");
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void load();
+
+    return () => { active = false; };
+  }, [isLoaded, isSignedIn, request, status, page, refresh]);
+
+  return (
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h2 className="text-2xl font-semibold">Marketing &amp; Growth</h2>
+
+        <button
+          className={button}
+          onClick={() => setRefresh(value => value + 1)}
+        >
+          Refresh
+        </button>
+      </div>
+
+      <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-sm text-emerald-300">
+        Founder approval required. Automatic publishing is disabled.
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <button type="button"
+          className={view === "drafts" ? primary : button}
+          disabled={mediaBusy}
+          onClick={() => setView("drafts")}>
+          Content drafts
+        </button>
+        <button type="button"
+          className={view === "media" ? primary : button}
+          onClick={() => setView("media")}>
+          Media Library
+        </button>
+      </div>
+      {view === "media" ? (
+        <MarketingMediaLibrary
+          onUpdated={() => setRefresh(value => value + 1)}
+          onBusyChange={setMediaBusy}
+        />
+      ) : (
+        <>
+      <div className="flex flex-wrap items-center gap-3">
+        <select
+          className={`${field} max-w-xs`}
+          value={status}
+          onChange={e => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All drafts</option>
+          <option value="DRAFT">Pending approval</option>
+          <option value="APPROVED">Approved</option>
+          <option value="REJECTED">Rejected</option>
+        </select>
+        <span className="text-sm text-zinc-400">
+          {total} drafts
+        </span>
+      </div>
+
+      {error ? (
+        <div role="alert" className={`${panel} text-red-400`}>{error}</div>
+      ) : loading ? (
+        <div className={panel}>Loading marketing drafts...</div>
+      ) : drafts.length === 0 ? (
+        <div className={panel}>
+          No marketing drafts found.
+        </div>
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-2">
+          {drafts.map(draft => (
+            <DraftCard
+              key={`${draft.id}:${draft.revision}`}
+              draft={draft}
+              request={request}
+              onUpdated={() => setRefresh(value => value + 1)}
+            />
+          ))}
+        </div>
+      )}
+
+      {!loading && !error && (
+        <div className="flex items-center justify-end gap-3">
+          <button
+            className={button}
+            disabled={page <= 1}
+            onClick={() => setPage(value => value - 1)}
+          >
+            Previous
+          </button>
+
+          <span className="text-sm text-zinc-400">Page {page}</span>
+
+          <button
+            className={button}
+            disabled={page * pageSize >= total}
+            onClick={() => setPage(value => value + 1)}
+          >
+            Next
+          </button>
+        </div>
+      )}
+        </>
+      )}
+    </section>
+  );
+}

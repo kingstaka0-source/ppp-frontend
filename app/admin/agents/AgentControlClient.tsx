@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import CommercialContacts from "./CommercialContacts";
 import LeadVerification from "./LeadVerification";
+import MarketingControl from "./MarketingControl";
 
 const API =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:3100";
@@ -16,6 +17,7 @@ const tabs = [
   ["tasks", "Agent Tasks"],
   ["followups", "Follow-ups"],
   ["runs", "Reports & Runs"],
+  ["marketing", "Marketing & Growth"],
 ] as const;
 
 type Tab = typeof tabs[number][0];
@@ -291,6 +293,11 @@ export default function AgentControlClient() {
       setError("");
       setData(null);
 
+      if (tab === "marketing") {
+        if (active) setLoading(false);
+        return;
+      }
+
       const path =
         tab === "overview" ? "/overview" :
         tab === "leads"
@@ -502,6 +509,11 @@ export default function AgentControlClient() {
           </button>
         ))}
       </nav>
+
+      {tab === "marketing" ? (
+        <MarketingControl />
+      ) : (
+        <>
 
       {error && (
         <div role="alert" className="rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-300">
@@ -1391,6 +1403,8 @@ export default function AgentControlClient() {
         </section>
       )}
 
+        </>
+      )}
     </main>
   );
 }
