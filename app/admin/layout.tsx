@@ -16,6 +16,12 @@ const sections = [
     ],
   },
   {
+    title: "BUSINESS INTELLIGENCE",
+    items: [
+      { label: "Users & Growth", href: "/admin/business" },
+    ],
+  },
+  {
     title: "PLATFORM",
     items: [
       { label: "Curators", href: "/admin/curators" },

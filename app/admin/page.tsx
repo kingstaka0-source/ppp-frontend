@@ -251,9 +251,14 @@ export default async function AdminPage() {
         <h2 className="mb-4 text-xl font-semibold">Business Intelligence</h2>
 
         <div className="grid gap-4 md:grid-cols-3">
+          <Link href="/admin/business" className="group rounded-2xl border border-white/10 bg-[#141b17] p-5 transition hover:border-emerald-500/40">
+            <h3 className="font-semibold group-hover:text-emerald-400">Users &amp; Growth</h3>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-400">Artist and curator profiles, monthly growth indicators and recorded subscription states.</p>
+            <p className="mt-4 text-xs font-medium text-emerald-400">Open module</p>
+          </Link>
           {[
-            ["Customers & Subscriptions", "Customer and subscription reporting"],
             ["Revenue & Billing", "Stripe revenue and payment reporting"],
+            ["Finance & Bookkeeping", "Expenses, records and accountant exports"],
             ["System Health", "Infrastructure and service monitoring"],
           ].map(([title, description]) => (
             <div
