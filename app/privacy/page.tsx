@@ -31,7 +31,7 @@ export default function PrivacyPage() {
                         Effective date: September 9, 2026
                     </p>
                     <p className="mt-2 text-sm text-white/60">
-                        Updated December 17, 2026: Google Search Console disclosure.
+                        Updated December 17, 2026: Google Search Console and internal lifecycle reporting disclosures.
                     </p>
                 </div>
 
@@ -240,6 +240,29 @@ export default function PrivacyPage() {
                                 Google API Services User Data Policy
                             </a>
                             , including its Limited Use requirements.
+                        </p>
+                    </section>
+
+                    <section>
+                        <h2 className="text-2xl font-black text-white">
+                            5B. Account and subscription lifecycle reporting
+                        </h2>
+                        <p className="mt-4">
+                            TuneReach records internal account-profile link and departure events,
+                            curator submission-review activity, and changes to recorded subscription
+                            states for business reporting. These records contain internal profile
+                            identifiers, role and event types, event source and timestamps; the
+                            reporting records do not contain names, email addresses, review notes,
+                            track contents or payment card details.
+                        </p>
+                        <p className="mt-4">
+                            Where configured, verified Clerk account-deletion notifications help
+                            identify recorded departures. The reporting process does not itself
+                            delete account data, revoke access, cancel subscriptions or initiate
+                            payments. Reports are restricted to the founder, use aggregate counts,
+                            and may include test profiles. Event records are retained while
+                            reasonably necessary for reporting and reconciliation, subject to the
+                            privacy rights and retention requirements described below.
                         </p>
                     </section>
 

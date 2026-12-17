@@ -12,6 +12,7 @@ type Growth = {
   ok: true; asOf: string; timeZone: "Europe/Amsterdam"; monthCount: Range;
   current: { artists: RoleCounts; curators: RoleCounts };
   months: Month[];
+  lifecycle?: Lifecycle;
   billing: { proActiveWithStripeReference: number; trialStatus: number; pastDueStatus: number;
     pendingCancellation: number; distribution: { plan: string; status: string; count: number }[];
     paymentVerification: "NOT_RECONCILED" };
@@ -31,6 +32,7 @@ function validResponse(data: Growth, range: Range) {
     && Array.isArray(data.months) && data.months.length === range
     && data.months.every(row => /^\d{4}-(0[1-9]|1[0-2])$/.test(row.month) && typeof row.partial === "boolean"
       && [row.artistProfilesCreated, row.curatorProfilesCreated, row.artistsAddingTracks].every(isCount))
+    && (!data.lifecycle?.startedAt || validLifecycle(data.lifecycle, range))
     && data.billing?.paymentVerification === "NOT_RECONCILED"
     && [data.billing.proActiveWithStripeReference, data.billing.trialStatus, data.billing.pastDueStatus, data.billing.pendingCancellation].every(isCount)
     && Array.isArray(data.billing.distribution) && data.billing.distribution.every(row => typeof row.plan === "string" && typeof row.status === "string" && isCount(row.count));
@@ -128,6 +130,69 @@ function Billing({ data }: { data: Growth["billing"] }) {
     </div>
   </section>;
 }
+type LifecycleCounts = {
+  artistLinks: number; curatorLinks: number; artistDepartures: number; curatorDepartures: number;
+  clerkDepartures: number; curatorReviewers: number; scheduledCancellations: number; canceledStates: number; trialToActive: number;
+};
+type Lifecycle = { startedAt: string; clerkWebhookConfigured: boolean; clerkFirstVerifiedAt: string | null;
+  clerkLastVerifiedAt: string | null; months: {month: string; partial: boolean; partialCoverage: boolean; counts: LifecycleCounts | null}[];
+  paidChurn: null; trialConversion: null };
+function validLifecycle(data: Lifecycle | undefined, range: Range) {
+  return !!data && Number.isFinite(Date.parse(data.startedAt)) && typeof data.clerkWebhookConfigured === "boolean"
+    && (data.clerkFirstVerifiedAt === null || Number.isFinite(Date.parse(data.clerkFirstVerifiedAt)))
+    && (data.clerkLastVerifiedAt === null || Number.isFinite(Date.parse(data.clerkLastVerifiedAt)))
+    && Array.isArray(data.months) && data.months.length === range
+    && data.months.every(row => /^\d{4}-(0[1-9]|1[0-2])$/.test(row.month) && typeof row.partial === "boolean" && typeof row.partialCoverage === "boolean"
+      && (row.counts === null || [row.counts.artistLinks,row.counts.curatorLinks,row.counts.artistDepartures,row.counts.curatorDepartures,row.counts.clerkDepartures,row.counts.curatorReviewers,row.counts.scheduledCancellations,row.counts.canceledStates,row.counts.trialToActive].every(isCount)));
+}
+function LifecycleHistory({ data }: { data: Lifecycle }) {
+  const current = data.months[data.months.length - 1]?.counts ?? null;
+  const webhookStatus = !data.clerkWebhookConfigured ? "Not configured"
+    : data.clerkLastVerifiedAt ? `Last signed delivery ${dateFormatter.format(new Date(data.clerkLastVerifiedAt))}`
+    : "Configured · awaiting first signed delivery";
+  return <section className={panel}>
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 className="text-lg font-semibold">Registration &amp; retention history</h2>
+        <p className="mt-2 text-sm text-zinc-400">Event recording since {dateFormatter.format(new Date(data.startedAt))} · Amsterdam time.</p>
+      </div>
+      <div className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs">
+        <span className="text-zinc-400">Clerk deletion reporting: </span><span className={data.clerkLastVerifiedAt && data.clerkWebhookConfigured ? "text-emerald-300" : "text-amber-300"}>{webhookStatus}</span>
+      </div>
+    </div>
+    <p className="mt-3 text-sm leading-relaxed text-zinc-400">Role links and departures count recorded profile transitions, not unique people or verified historical sign-ups. Returning profiles can link again. Local unlinking and confirmed Clerk deletions are deduplicated. Earlier months are unavailable; deletion delivery coverage has not been independently reconciled.</p>
+    <div className="mt-5 grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+      <Stat label="Artist role links this month" value={current?.artistLinks ?? null} detail="New linked artist role events since tracking began." />
+      <Stat label="Curator role links this month" value={current?.curatorLinks ?? null} detail="New linked curator role events since tracking began." />
+      <Stat label="Observed role departures" value={current ? current.artistDepartures + current.curatorDepartures : null} detail={current ? `${nf.format(current.clerkDepartures)} confirmed via Clerk; includes local unlink/delete events.` : "Not measured."} />
+      <Stat label="Net observed role movement" value={current ? current.artistLinks + current.curatorLinks - current.artistDepartures - current.curatorDepartures : null} detail="Role links minus observed departures. Not a complete customer growth rate." />
+      <Stat label="Curators reviewing submissions" value={current?.curatorReviewers ?? null} detail="Distinct curator profiles with recorded review updates this month." />
+      <Stat label="Cancellation flags set" value={current?.scheduledCancellations ?? null} detail="Stored subscription status transitions; not confirmed Stripe events." />
+      <Stat label="Canceled states recorded" value={current?.canceledStates ?? null} detail="Changes into CANCELED in the database; includes possible test records." />
+      <Stat label="Trial to active transitions" value={current?.trialToActive ?? null} detail="TRIALING to ACTIVE on the same recorded subscription; not payment verification." />
+    </div>
+    <div className="mt-5 overflow-x-auto">
+      <table className="w-full min-w-[820px] border-collapse text-sm">
+        <thead className="border-b border-white/10 text-xs text-zinc-400"><tr>
+          {['Month','Artist links','Curator links','Artist departures','Curator departures','Net movement','Curators reviewing','Canceled states','Trial → Active'].map((head,i)=><th key={head} scope="col" className={`px-3 py-3 font-medium ${i===0?'text-left':'text-right'}`}>{head}</th>)}
+        </tr></thead>
+        <tbody className="divide-y divide-white/5">{data.months.map(row=>{
+          const c=row.counts;
+          const vals=c ? [c.artistLinks,c.curatorLinks,c.artistDepartures,c.curatorDepartures,c.artistLinks+c.curatorLinks-c.artistDepartures-c.curatorDepartures,c.curatorReviewers,c.canceledStates,c.trialToActive] : [null,null,null,null,null,null,null,null];
+          return <tr key={row.month}><th scope="row" className="whitespace-nowrap px-3 py-3 text-left font-medium">{monthFormatter.format(new Date(`${row.month}-01T00:00:00Z`))}{(row.partial || row.partialCoverage)&&<span className="ml-1 text-[10px] font-normal text-zinc-400">partial</span>}</th>
+            {vals.map((val,i)=><td key={i} className="px-3 py-3 text-right tabular-nums">{val===null?'—':nf.format(val)}</td>)}
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+    <p className="mt-3 text-xs text-zinc-400">Partial = current month or recording started mid-month. Founder and other test profiles may be included. A deletion event is reporting only; it does not delete database records, change access or cancel a subscription.</p>
+    <div className="mt-5 grid gap-3 sm:grid-cols-2">
+      <Stat label="Paid subscriber churn" value={null} detail="Requires verified starting cohorts and ended paid subscriptions." />
+      <Stat label="Paid trial conversion rate" value={null} detail="Requires Stripe payment and completed-trial reconciliation." />
+    </div>
+  </section>;
+}
+
 export default async function BusinessGrowthPage({ searchParams }: { searchParams: Promise<{ months?: string | string[] }> }) {
   const query = await searchParams;
   const range: Range = query.months === "3" ? 3 : query.months === "6" ? 6 : 12;
@@ -161,18 +226,10 @@ export default async function BusinessGrowthPage({ searchParams }: { searchParam
       </div>
       <History months={data.months} />
       <Billing data={data.billing} />
-      <section className={panel}>
+      {data.lifecycle?.startedAt && validLifecycle(data.lifecycle, range) ? <LifecycleHistory data={data.lifecycle} /> : <section className={panel}>
         <h2 className="text-lg font-semibold">Registration &amp; retention history</h2>
-        <p className="mt-2 text-sm leading-relaxed text-zinc-400">Account linking, closing and paid-subscription lifecycle events have not been recorded as complete historical series. Missing measurements are unknown, not zero.</p>
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <Stat label="Verified new registrations" value={null} detail="Historical account-link dates unavailable." />
-          <Stat label="Departed accounts" value={null} detail="Account closure events not recorded." />
-          <Stat label="Net growth" value={null} detail="Requires registrations and closures." />
-          <Stat label="Paid subscriber churn" value={null} detail="Requires verified starting cohorts and ended paid subscriptions." />
-          <Stat label="Trial conversion" value={null} detail="Requires completed trial cohort history." />
-          <Stat label="Curator activity" value={null} detail="Requires a verified curator action history." />
-        </div>
-      </section>
+        <p className="mt-2 text-sm text-zinc-400">Event recording is not enabled yet. Historical registrations and departures remain unknown.</p>
+      </section>}
     </>}
   </main>;
 }
