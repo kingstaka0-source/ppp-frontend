@@ -30,6 +30,9 @@ export default function PrivacyPage() {
                     <p className="mt-5 text-white/60">
                         Effective date: September 9, 2026
                     </p>
+                    <p className="mt-2 text-sm text-white/60">
+                        Updated December 17, 2026: Google Search Console disclosure.
+                    </p>
                 </div>
 
                 <div className="mt-12 space-y-10 leading-8 text-white/75">
@@ -180,6 +183,68 @@ export default function PrivacyPage() {
 
                     <section>
                         <h2 className="text-2xl font-black text-white">
+                            5A. Google Search Console (Founder Control Center)
+                        </h2>
+                        <p className="mt-4">
+                            When enabled by the founder, TuneReach uses Google OAuth 2.0
+                            with the read-only Search Console permission to access search
+                            performance data. This integration is separate from artist
+                            and curator accounts and is not a customer sign-in method.
+                            The permission covers verified sites accessible to the
+                            authorizing Google account, but TuneReach requests data only
+                            for its own tunereach.app domain property. It does not
+                            request Gmail, Drive or write access to Search Console.
+                        </p>
+                        <p className="mt-4">
+                            The scheduled integration retrieves web search clicks,
+                            impressions, click-through rate, average search position,
+                            search queries returned by Google, public page URLs and
+                            country-level performance. TuneReach records collection
+                            dates and operational status as well. Weekly snapshots are
+                            stored in its restricted database to show historical search
+                            performance and help the founder prioritize relevant guides
+                            from the existing content library. The integration does not
+                            automatically publish articles or send messages.
+                        </p>
+                        <p className="mt-4">
+                            Access to these metrics through TuneReach is restricted to
+                            the founder. OAuth credentials are stored separately from
+                            the application code and are not sent to the browser. We do
+                            not sell Google data, use it for personalized advertising,
+                            train AI models on it or send raw Search Console data to
+                            external generative AI services. Data may be processed by
+                            necessary hosting and database providers to operate this
+                            feature, and disclosed only as permitted by the applicable
+                            Google policy and law.
+                        </p>
+                        <p className="mt-4">
+                            Historical snapshots are retained while reasonably necessary
+                            for performance reporting. The authorizing account holder can
+                            revoke access through their{" "}
+                            <a href="https://myaccount.google.com/connections" className="text-green-400 hover:text-green-300">
+                                Google Account connections
+                            </a>
+                            . Revoking access prevents further authorized collection but
+                            does not automatically erase previously stored snapshots.
+                            To request disconnection or deletion of stored Google data,
+                            contact{" "}
+                            <a href="mailto:hello@tunereach.app" className="text-green-400 hover:text-green-300">
+                                hello@tunereach.app
+                            </a>
+                            .
+                        </p>
+                        <p className="mt-4">
+                            TuneReach handles information received from Google APIs in
+                            accordance with the{" "}
+                            <a href="https://developers.google.com/terms/api-services-user-data-policy" className="text-green-400 hover:text-green-300">
+                                Google API Services User Data Policy
+                            </a>
+                            , including its Limited Use requirements.
+                        </p>
+                    </section>
+
+                    <section>
+                        <h2 className="text-2xl font-black text-white">
                             6. Email and Campaign Tracking
                         </h2>
 
@@ -315,8 +380,8 @@ export default function PrivacyPage() {
 
                         <p className="mt-4">
                             We may update this Privacy Policy when TuneReach changes or when
-                            legal or operational requirements change. The effective date at
-                            the top of this page will indicate the latest published version.
+                            legal or operational requirements change. The dates at the top
+                            of this page identify the effective date and subsequent updates.
                         </p>
                     </section>
 

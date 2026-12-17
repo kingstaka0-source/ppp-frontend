@@ -3,6 +3,7 @@
 import { useAuth } from "@clerk/nextjs";
 import { useCallback, useEffect, useState } from "react";
 import MarketingMediaLibrary, { MarketingAssetPreview } from "./MarketingMediaLibrary";
+import MarketingSeoIntelligence from "./MarketingSeoIntelligence";
 
 const API =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:3100";
@@ -457,9 +458,9 @@ function DraftCard({
 }
 
 export default function MarketingControl() {
-  const { getToken, isLoaded, isSignedIn } = useAuth();
+  const { getToken, isLoaded, isSignedIn, userId } = useAuth();
 
-  const [view, setView] = useState<"drafts" | "media">("drafts");
+  const [view, setView] = useState<"drafts" | "media" | "seo">("drafts");
   const [mediaBusy, setMediaBusy] = useState(false);
   const [drafts, setDrafts] = useState<MarketingDraft[]>([]);
   const [publications, setPublications] = useState<Publication[]>([]);
@@ -484,7 +485,9 @@ export default function MarketingControl() {
       const response = await fetch(
         API.replace(/\/$/, "") + (path === "/publications"
           ? "/admin/agents/marketing/publications"
-          : endpoint + path),
+          : path === "/seo"
+            ? "/admin/agents/marketing/seo"
+            : endpoint + path),
         {
           method: body === undefined ? "GET" : "POST",
           cache: "no-store",
@@ -600,8 +603,21 @@ export default function MarketingControl() {
           onClick={() => setView("media")}>
           Media Library
         </button>
+        <button type="button"
+          className={view === "seo" ? primary : button}
+          disabled={mediaBusy}
+          onClick={() => setView("seo")}>
+          SEO Intelligence
+        </button>
       </div>
-      {view === "media" ? (
+      {view === "seo" ? (
+        <MarketingSeoIntelligence
+          key={userId ?? "pending"}
+          request={request}
+          refresh={refresh}
+          ready={Boolean(isLoaded && isSignedIn && userId)}
+        />
+      ) : view === "media" ? (
         <MarketingMediaLibrary
           onUpdated={() => setRefresh(value => value + 1)}
           onBusyChange={setMediaBusy}
