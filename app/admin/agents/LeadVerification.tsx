@@ -36,13 +36,14 @@ export default function LeadVerification({
   const [decision, setDecision] =
     useState<"REVOKE" | "REJECT" | null>(null);
 
+  const existingRelationship = ["CONTACTED", "FOLLOW_UP_DUE", "REPLIED"].includes(lead.status);
   const approved =
-    lead.status === "READY_FOR_OUTREACH" &&
+    (lead.status === "READY_FOR_OUTREACH" || existingRelationship) &&
     lead.identityVerified &&
     lead.contactVerified &&
     lead.consentVerified;
 
-  const steps = [
+  const allSteps = [
     {
       key: "IDENTITY",
       title: "Identity verification",
@@ -82,13 +83,15 @@ export default function LeadVerification({
     },
   ];
 
-  const completed =
-    steps.filter(step => step.done).length;
+  // For existing commercial activity, preserve its real relationship status.
+  // Three evidence checks are still required; each actual message needs final founder approval.
+  const steps = existingRelationship ? allSteps.slice(0, 3) : allSteps;
+  const completed = steps.filter(step => step.done).length;
 
   const editable =
     (lead.sourceType === "MANUAL" ||
       lead.sourceType === "FIRST_PARTY") &&
-    ["PENDING_REVIEW", "VERIFIED"].includes(lead.status) &&
+    (["PENDING_REVIEW", "VERIFIED"].includes(lead.status) || existingRelationship) &&
     !lead.outreachAllowed;
 
   const currentStep = editable
@@ -98,8 +101,7 @@ export default function LeadVerification({
   const canReject =
     (lead.sourceType === "MANUAL" ||
       lead.sourceType === "FIRST_PARTY") &&
-    ["PENDING_REVIEW", "VERIFIED", "READY_FOR_OUTREACH"]
-      .includes(lead.status) &&
+    (["PENDING_REVIEW", "VERIFIED", "READY_FOR_OUTREACH"].includes(lead.status) || existingRelationship) &&
     !lead.outreachAllowed;
 
   const canRevoke =
@@ -189,7 +191,7 @@ export default function LeadVerification({
       setDecision(null);
       setNotice(
         selectedStep === "REVOKE"
-          ? "Verification revoked. Lead returned to review."
+          ? "Verification revoked. Contact permission must be reviewed again."
           : selectedStep === "REJECT"
             ? "Lead rejected. Do not contact."
             : "Verification recorded. No email was sent."
@@ -230,7 +232,7 @@ export default function LeadVerification({
 
         <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-zinc-300">
           {approved
-            ? "Approved"
+            ? existingRelationship ? "Evidence verified" : "Approved"
             : editable
               ? "Pending review"
               : "Read only"}
@@ -243,14 +245,14 @@ export default function LeadVerification({
             Verification progress
           </span>
           <span className="font-semibold text-emerald-400">
-            {completed} / 4
+            {completed} / {steps.length}
           </span>
         </div>
 
         <div className="h-2 overflow-hidden rounded-full bg-white/10">
           <div
             className="h-full rounded-full bg-emerald-400 transition-all"
-            style={{ width: `${completed * 25}%` }}
+            style={{ width: `${completed / steps.length * 100}%` }}
           />
         </div>
       </div>

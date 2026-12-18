@@ -87,6 +87,7 @@ export default function MailboxClient() {
 
   const [inbox, setInbox] = useState<Inbox | null>(null);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [workspaceTab, setWorkspaceTab] = useState<"compose" | "drafts">("compose");
   const [replyReference, setReplyReference] = useState<ReplyReference | undefined>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -101,6 +102,13 @@ export default function MailboxClient() {
   const [selectedMessage, setSelectedMessage] = useState<MessageDetail | null>(null);
   const [messageLoading, setMessageLoading] = useState(false);
   const [messageError, setMessageError] = useState("");
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("drafts") === "1") {
+      setWorkspaceTab("drafts");
+      setWorkspaceOpen(true);
+    }
+  }, []);
 
   const closeMessage = useCallback(() => {
     messageRequestId.current++;
@@ -315,6 +323,7 @@ export default function MailboxClient() {
             className="mb-3 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-emerald-400"
             onClick={() => {
               setReplyReference(undefined);
+              setWorkspaceTab("drafts");
               setWorkspaceOpen(true);
             }}
           >
@@ -326,6 +335,7 @@ export default function MailboxClient() {
               <div className="mx-auto max-w-4xl">
                 <BusinessEmailWorkspace
                   reply={replyReference}
+                  initialTab={replyReference ? "compose" : workspaceTab}
                   onClose={() => {
                     setWorkspaceOpen(false);
                     setReplyReference(undefined);

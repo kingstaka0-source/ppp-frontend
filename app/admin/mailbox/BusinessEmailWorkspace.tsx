@@ -16,6 +16,7 @@ type Draft = {
   status: string;
   updatedAt: string;
   sentAt: string | null;
+  agentPrepared?: boolean;
 };
 
 type Lead = {
@@ -45,6 +46,7 @@ type Props = {
   reply?: ReplyReference;
   initialLeadId?: string;
   initialRecipient?: string;
+  initialTab?: "compose" | "drafts";
   onClose: () => void;
 };
 
@@ -61,11 +63,12 @@ export default function BusinessEmailWorkspace({
   reply,
   initialLeadId,
   initialRecipient,
+  initialTab = "compose",
   onClose,
 }: Props) {
   const { getToken } = useAuth();
 
-  const [tab, setTab] = useState<"compose" | "drafts" | "history">("compose");
+  const [tab, setTab] = useState<"compose" | "drafts" | "history">(initialTab);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [recipient, setRecipient] = useState(reply?.recipient || initialRecipient || "");
@@ -438,7 +441,9 @@ export default function BusinessEmailWorkspace({
               className="block w-full rounded-xl border border-white/10 p-4 text-left hover:bg-white/5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium">{item.subject}</span>
+                <span className="font-medium">{item.subject}{item.agentPrepared && (
+                  <span className="ml-2 text-xs text-emerald-400">Agent prepared</span>
+                )}</span>
                 <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-zinc-300">
                   {item.status}
                 </span>
@@ -465,13 +470,19 @@ export default function BusinessEmailWorkspace({
             </span>
           </div>
 
+          {draft?.agentPrepared && (
+            <p className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-300">
+              Agent-prepared draft. Review the current relationship and latest replies before sending.
+              The recipient and relationship are locked; you can edit the subject and message.
+            </p>
+          )}
           <label className="block space-y-2">
             <span className="text-sm text-zinc-400">To</span>
             <input
               type="email"
               className={field}
               value={recipient}
-              disabled={locked || replyMode}
+              disabled={locked || replyMode || Boolean(draft?.agentPrepared)}
               onChange={event => setRecipient(event.target.value)}
               placeholder="Recipient email address"
             />
@@ -488,7 +499,7 @@ export default function BusinessEmailWorkspace({
               </p>
             )}
 
-            {!locked && !(replyMode && draft) && (
+            {!locked && !(replyMode && draft) && !draft?.agentPrepared && (
               <>
                 <div className="flex gap-2">
                   <input
@@ -528,7 +539,7 @@ export default function BusinessEmailWorkspace({
               </>
             )}
 
-            {!replyMode && !locked && contacts.length > 0 && (
+            {!replyMode && !locked && !draft?.agentPrepared && contacts.length > 0 && (
               <select
                 className={field}
                 value={
@@ -656,7 +667,9 @@ export default function BusinessEmailWorkspace({
                   className={secondary}
                   disabled={busy}
                   onClick={() => {
-                    if (!window.confirm("Delete this unsent draft?")) return;
+                    if (!window.confirm(draft.agentPrepared
+                      ? "Dismiss this agent-prepared draft? It will not be recreated for this contact cycle."
+                      : "Delete this unsent draft?")) return;
 
                     run(async () => {
                       await request(
@@ -671,11 +684,11 @@ export default function BusinessEmailWorkspace({
 
                       newMessage();
                       setTab("drafts");
-                      setNotice("Draft deleted.");
+                      setNotice(draft.agentPrepared ? "Agent draft dismissed." : "Draft deleted.");
                     });
                   }}
                 >
-                  Delete draft
+                  {draft.agentPrepared ? "Dismiss draft" : "Delete draft"}
                 </button>
               )}
 

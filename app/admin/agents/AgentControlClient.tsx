@@ -7,6 +7,7 @@ import type { FormEvent } from "react";
 import CommercialContacts from "./CommercialContacts";
 import LeadVerification from "./LeadVerification";
 import MarketingControl from "./MarketingControl";
+import FounderPreparation from "./FounderPreparation";
 
 const API =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:3100";
@@ -14,6 +15,7 @@ const API =
 const tabs = [
   ["overview", "Agent Overview"],
   ["leads", "Sales & Leads"],
+  ["research", "Research candidates"],
   ["tasks", "Agent Tasks"],
   ["followups", "Follow-ups"],
   ["runs", "Reports & Runs"],
@@ -300,8 +302,8 @@ export default function AgentControlClient() {
 
       const path =
         tab === "overview" ? "/overview" :
-        tab === "leads"
-          ? `/leads?page=${page}&q=${encodeURIComponent(search)}`
+        tab === "leads" || tab === "research"
+          ? `/leads?page=${page}&scope=${tab === "research" ? "research" : "commercial"}&q=${encodeURIComponent(search)}`
           : tab === "runs"
           ? `/runs?page=${page}`
           : `/tasks?page=${page}&followups=${tab === "followups"}`;
@@ -328,6 +330,8 @@ export default function AgentControlClient() {
     setDetail(null);
     setShowForm(false);
     setNotice("");
+    setQuery("");
+    setSearch("");
     router.push(`/admin/agents?tab=${next}`);
   }
 
@@ -553,7 +557,7 @@ export default function AgentControlClient() {
         </div>
       </div>
 
-      {tab === "leads" && (
+      {(tab === "leads" || tab === "research") && (
         <form
           className="flex gap-2"
           onSubmit={event => {
@@ -564,7 +568,7 @@ export default function AgentControlClient() {
         >
           <input
             className={field}
-            placeholder="Search leads by name"
+            placeholder={tab === "research" ? "Search research results" : "Search leads by name"}
             value={query}
             onChange={event => setQuery(event.target.value)}
           />
@@ -849,6 +853,16 @@ export default function AgentControlClient() {
         <div className={panel}>Loading management data...</div>
       )}
 
+      {(tab === "overview" || tab === "followups") && (
+        <FounderPreparation request={request} refresh={refresh} busy={busy} onReview={inspectLead} />
+      )}
+
+      {tab === "research" && (
+        <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm text-amber-300">
+          Search-result references only. These are not verified commercial prospects and cannot be used for contact registration or outreach.
+        </p>
+      )}
+
       {!loading && data && tab === "overview" && data.overview && (
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[
@@ -878,7 +892,7 @@ export default function AgentControlClient() {
         </section>
       )}
 
-      {!loading && data && tab === "leads" && (
+      {!loading && data && (tab === "leads" || tab === "research") && (
         <section className={`${panel} overflow-x-auto`}>
           {!data.leads?.length ? (
             <p className="text-sm text-zinc-400">No leads found.</p>
@@ -886,7 +900,7 @@ export default function AgentControlClient() {
             <table className="w-full min-w-[650px] text-left text-sm">
               <thead className="text-xs text-zinc-500">
                 <tr>
-                  {["Name", "Type", "Priority", "Status", "Action"].map(label => (
+                  {[tab === "research" ? "Search result" : "Name", "Type", "Priority", "Status", "Action"].map(label => (
                     <th key={label} className="p-3">{label}</th>
                   ))}
                 </tr>
@@ -896,7 +910,7 @@ export default function AgentControlClient() {
                   <tr key={lead.id} className="border-t border-white/10">
                     <td className="p-3 font-semibold">{lead.name}</td>
                     <td className="p-3">{lead.leadType}</td>
-                    <td className="p-3">{lead.priority}</td>
+                    <td className="p-3">{isResearchOnly(lead) ? "Unverified" : lead.priority}</td>
                     <td className="p-3">
                       <Status value={
                         isResearchOnly(lead)
@@ -1022,7 +1036,7 @@ export default function AgentControlClient() {
               <p className="text-xs text-emerald-400">LEAD REVIEW</p>
               <h2 className="mt-2 text-2xl font-semibold">{detail.lead.name}</h2>
               <p className="mt-2 text-sm text-zinc-400">
-                {detail.lead.leadType} | {detail.lead.priority}
+                {detail.lead.leadType} | {isResearchOnly(detail.lead) ? "Unverified search result" : detail.lead.priority}
               </p>
             </div>
             <button className={button} disabled={busy}
