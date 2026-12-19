@@ -20,6 +20,7 @@ const sections = [
     items: [
       { label: "Users & Growth", href: "/admin/business" },
       { label: "Revenue & Billing", href: "/admin/revenue" },
+      { label: "Curator Intelligence", href: "/admin/curator-intelligence" },
     ],
   },
   {
