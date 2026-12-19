@@ -19,6 +19,7 @@ const sections = [
     title: "BUSINESS INTELLIGENCE",
     items: [
       { label: "Users & Growth", href: "/admin/business" },
+      { label: "Revenue & Billing", href: "/admin/revenue" },
     ],
   },
   {
