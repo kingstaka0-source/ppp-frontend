@@ -21,6 +21,7 @@ const sections = [
       { label: "Users & Growth", href: "/admin/business" },
       { label: "Revenue & Billing", href: "/admin/revenue" },
       { label: "Curator Intelligence", href: "/admin/curator-intelligence" },
+      { label: "Customer Acquisition", href: "/admin/acquisition" },
     ],
   },
   {
