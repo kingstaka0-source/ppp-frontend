@@ -17,6 +17,7 @@ type TrackResponse = {
   name?: string;
   artists?: string[];
   durationMs?: number;
+  genres?: string[];
   duration?: number;
   spotifyTrackId?: string | null;
   spotifyUrl?: string | null;
@@ -145,6 +146,7 @@ export default function TrackClient({ trackId }: TrackClientProps) {
   const [selectedMatches, setSelectedMatches] = useState<string[]>([]);
 
   const [matching, setMatching] = useState(false);
+  const [genreText, setGenreText] = useState("");
 const [matchMessage, setMatchMessage] = useState("");
 
 const [generatingMatchId, setGeneratingMatchId] = useState<string | null>(
@@ -234,6 +236,7 @@ const [expandedPitchIds, setExpandedPitchIds] = useState<Record<string, boolean>
     }
 
     setTrack(data as TrackResponse);
+    setGenreText(((data as TrackResponse).genres ?? []).join(", "));
 
     // =====================================
     // LOAD MATCHES
@@ -483,18 +486,21 @@ async function startMatching() {
       throw new Error("Could not get authentication token.");
     }
 
-    if (!track?.spotifyTrackId) {
-      throw new Error("This track has no Spotify track ID.");
+    if (!track) throw new Error("Track not found.");
+    const genres = [...new Set(genreText.split(",").map((genre) => genre.trim()).filter(Boolean))];
+    if (genres.length > 10 || genres.some((genre) => genre.length > 48)) {
+      throw new Error("Enter up to 10 genres, each at most 48 characters.");
     }
 
-    const response = await fetch(`${API_URL}/intake/track`, {
+    const response = await fetch(`${API_URL}/matches/queue`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        spotifyTrackId: track.spotifyTrackId,
+        trackId,
+        genres,
       }),
     });
 
@@ -514,6 +520,7 @@ async function startMatching() {
       throw new Error("Matching started without a job ID.");
     }
 
+    setSelectedMatches([]);
     setMatchMessage("Matching playlists...");
 
     const maxAttempts = 30;
@@ -550,7 +557,9 @@ for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       if (jobData.job?.status === "SUCCEEDED") {
         setMatchMessage("Matching complete. Loading new results...");
         await loadTrack();
-        setMatchMessage("Playlist matches updated.");
+        setMatchMessage(jobData.job?.result?.created === 0
+          ? "No relevant playlists found. Try adjusting your track genres."
+          : "Playlist matches updated.");
         return;
       }
 
@@ -891,9 +900,9 @@ const mood =
     : "Unavailable";
 
 const hasAudioFeatures =
-  typeof audio?.energy === "number" ||
-  typeof audio?.danceability === "number" ||
-  typeof audio?.tempo === "number" ||
+  typeof audio?.energy === "number" &&
+  typeof audio?.danceability === "number" &&
+  typeof audio?.tempo === "number" &&
   typeof audio?.valence === "number";
 
     const spotifyUrl =
@@ -1138,18 +1147,33 @@ const hasAudioFeatures =
                 <p className="font-bold">No matches generated yet</p>
 
                 <p className="mt-2 text-sm leading-6 text-white/45">
-                  Start matching to scan the TuneReach playlist database.
+                  Add or correct your genres, then select Save & Match to find relevant playlists.
                 </p>
               </div>
             )}
 
+            <div className="mt-6 space-y-2">
+              <label htmlFor="track-genres" className="block text-sm font-bold text-white">Track genres</label>
+              <input
+                id="track-genres"
+                value={genreText}
+                disabled={matching}
+                onChange={(event) => setGenreText(event.target.value)}
+                placeholder="e.g. R&B, soul, jazz"
+                className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-white outline-none focus:border-emerald-400"
+                aria-describedby="track-genres-help"
+              />
+              <p id="track-genres-help" className="text-xs leading-5 text-white/55">
+                {hasAudioFeatures ? "Add or correct your genres to improve matching." : "Add at least one genre so TuneReach can match without Spotify audio features."} Separate genres with commas.
+              </p>
+            </div>
             <button
   type="button"
   onClick={startMatching}
-  disabled={matching || !track.spotifyTrackId}
+  disabled={matching || (!genreText.trim() && !hasAudioFeatures)}
   className="mt-6 w-full rounded-2xl bg-emerald-400 px-6 py-4 font-black text-black transition hover:bg-emerald-300 disabled:opacity-50"
 >
-  {matching ? "Starting..." : "Start playlist matching"}
+  {matching ? "Matching..." : "Save & Match"}
 </button>
 
 {matchMessage && (

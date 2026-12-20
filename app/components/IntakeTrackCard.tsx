@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
+import Link from "next/link";
 import { useMatchJob } from "./useMatchJob";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -21,9 +22,8 @@ function prettyJson(x: any) {
 
 export default function IntakeTrackCard({ artistId, onDone }: Props) {
   const { getToken, isLoaded, isSignedIn } = useAuth();
-  const [spotifyUrl, setSpotifyUrl] = useState(
-    "https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6"
-  );
+  const [spotifyUrl, setSpotifyUrl] = useState("");
+  const [needsGenreTrackId, setNeedsGenreTrackId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitErr, setSubmitErr] = useState<string | null>(null);
 
@@ -40,6 +40,7 @@ export default function IntakeTrackCard({ artistId, onDone }: Props) {
 
   async function submit() {
     setSubmitErr(null);
+    setNeedsGenreTrackId(null);
     setSubmitting(true);
     setJobId(null);
 
@@ -89,6 +90,11 @@ export default function IntakeTrackCard({ artistId, onDone }: Props) {
   return;
 }
 
+      if (data.needsGenres && data.track?.id) {
+        setNeedsGenreTrackId(String(data.track.id));
+        void onDone?.();
+        return;
+      }
       const newJobId = data?.matchJob?.jobId ?? null;
       if (!newJobId) {
         setSubmitErr("No match job returned. Check the intake response.");
@@ -143,7 +149,7 @@ export default function IntakeTrackCard({ artistId, onDone }: Props) {
 
           <button
             onClick={submit}
-            disabled={submitting || !isLoaded || !isSignedIn}
+            disabled={submitting || !spotifyUrl.trim() || !isLoaded || !isSignedIn}
             className="shrink-0 rounded-xl bg-emerald-400 px-5 py-3 text-sm font-black text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? "Submitting..." : "Submit & match"}
@@ -151,6 +157,12 @@ export default function IntakeTrackCard({ artistId, onDone }: Props) {
         </div>
       </div>
 
+      {needsGenreTrackId && (
+        <div className="mt-4 rounded-xl border border-emerald-400/20 bg-emerald-400/10 px-4 py-4 text-sm text-white">
+          <p>Your track is imported. Add its genres to start finding relevant playlists.</p>
+          <Link className="mt-3 inline-flex rounded-lg bg-emerald-400 px-4 py-2 font-bold text-black" href={`/tracks/${encodeURIComponent(needsGenreTrackId)}`}>Add genres &amp; match</Link>
+        </div>
+      )}
       {submitErr && (
         <div className="mt-4 rounded-xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm text-red-300 whitespace-pre-wrap">
           {submitErr}
@@ -223,7 +235,9 @@ export default function IntakeTrackCard({ artistId, onDone }: Props) {
                 </div>
               ) : (
                 <div className="text-sm text-white/45">
-                  No matches in result.top
+                  No relevant playlists found. {job?.trackId && (
+                    <Link className="font-bold text-emerald-300 underline" href={`/tracks/${encodeURIComponent(job.trackId)}`}>Review your track genres</Link>
+                  )}
                 </div>
               )}
 
