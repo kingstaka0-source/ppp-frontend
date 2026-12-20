@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@clerk/nextjs";
 import { useMatchJob } from "./useMatchJob";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -19,6 +20,7 @@ function prettyJson(x: any) {
 }
 
 export default function IntakeTrackCard({ artistId, onDone }: Props) {
+  const { getToken, isLoaded, isSignedIn } = useAuth();
   const [spotifyUrl, setSpotifyUrl] = useState(
     "https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6"
   );
@@ -42,23 +44,44 @@ export default function IntakeTrackCard({ artistId, onDone }: Props) {
     setJobId(null);
 
     try {
+      if (!isLoaded || !isSignedIn) {
+        throw new Error("Please sign in to import your track.");
+      }
+
+      const token = await getToken();
+
+      if (!token) {
+        throw new Error("Your session has expired. Please sign in again.");
+      }
+
       if (!artistId) {
-        throw new Error("Missing artistId.");
+        throw new Error("Your artist profile is not ready yet.");
       }
 
       const res = await fetch(`${API}/intake/track`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
-          artistId,
-          spotifyTrackUrl: spotifyUrl,
+          spotifyTrackUrl: spotifyUrl.trim(),
         }),
       });
 
-      const text = await res.text();
-      if (!res.ok) throw new Error(text || `HTTP ${res.status}`);
+      const data = await res.json().catch(() => null);
 
-      const data = JSON.parse(text);
+      if (!res.ok) {
+        throw new Error(
+          data?.message ||
+          data?.error ||
+          `Unable to import track (HTTP ${res.status}).`
+        );
+      }
+
+      if (!data) {
+        throw new Error("Invalid response from TuneReach.");
+      }
 
     if (data?.gated) {
   setSubmitErr(`Auto-match is gated: ${data.gated}. Upgrade/TRIAL/PRO nodig.`);
@@ -120,7 +143,7 @@ export default function IntakeTrackCard({ artistId, onDone }: Props) {
 
           <button
             onClick={submit}
-            disabled={submitting}
+            disabled={submitting || !isLoaded || !isSignedIn}
             className="shrink-0 rounded-xl bg-emerald-400 px-5 py-3 text-sm font-black text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? "Submitting..." : "Submit & match"}

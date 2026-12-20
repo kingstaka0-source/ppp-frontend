@@ -1,10 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@clerk/nextjs";
+import { useEffect, useState } from "react";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:3100";
 
-export type MatchJobStatus = "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED";
+export type MatchJobStatus =
+  | "QUEUED"
+  | "RUNNING"
+  | "SUCCEEDED"
+  | "FAILED";
 
 export type MatchJob = {
   id: string;
@@ -19,7 +24,15 @@ export type MatchJob = {
   updatedAt: string;
 };
 
-export function useMatchJob(jobId: string | null, opts?: { intervalMs?: number; timeoutMs?: number }) {
+export function useMatchJob(
+  jobId: string | null,
+  opts?: {
+    intervalMs?: number;
+    timeoutMs?: number;
+  }
+) {
+  const { getToken, isLoaded, isSignedIn } = useAuth();
+
   const intervalMs = opts?.intervalMs ?? 1200;
   const timeoutMs = opts?.timeoutMs ?? 60_000;
 
@@ -27,28 +40,32 @@ export function useMatchJob(jobId: string | null, opts?: { intervalMs?: number; 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const startedAtRef = useRef<number | null>(null);
-
   useEffect(() => {
-    if (!jobId) {
-      setJob(null);
-      setLoading(false);
-      setError(null);
-      startedAtRef.current = null;
+    setJob(null);
+    setLoading(false);
+    setError(null);
+
+    if (!jobId || !isLoaded) return;
+
+    if (!isSignedIn) {
+      setError("Please sign in to view your matching results.");
       return;
     }
 
-    let timer: any = null;
+    const startedAt = Date.now();
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
     let cancelled = false;
+
+    const controller = new AbortController();
 
     async function tick() {
       if (cancelled) return;
 
-      if (startedAtRef.current == null) startedAtRef.current = Date.now();
-      const elapsed = Date.now() - startedAtRef.current;
-
-      if (elapsed > timeoutMs) {
-        setError("Timeout: the match job took too long. Please refresh and try again.");
+      if (Date.now() - startedAt > timeoutMs) {
+        setError(
+          "Matching is taking longer than expected. Please refresh to check your results."
+        );
         setLoading(false);
         return;
       }
@@ -57,35 +74,80 @@ export function useMatchJob(jobId: string | null, opts?: { intervalMs?: number; 
       setError(null);
 
       try {
-        const res = await fetch(`${API}/match-jobs/${jobId}`, { cache: "no-store" });
-        const text = await res.text();
-        if (!res.ok) throw new Error(text || `HTTP ${res.status}`);
+        const token = await getToken();
 
-        const data = JSON.parse(text);
+        if (cancelled) return;
+
+        if (!token) {
+          throw new Error(
+            "Your session has expired. Please sign in again."
+          );
+        }
+
+        const res = await fetch(
+          `${API}/match-jobs/${encodeURIComponent(jobId!)}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+            cache: "no-store",
+            signal: controller.signal,
+          }
+        );
+
+        const data = await res.json().catch(() => null);
+
+        if (cancelled) return;
+
+        if (!res.ok) {
+          throw new Error(
+            data?.message ||
+            data?.error ||
+            `Unable to retrieve matching results (HTTP ${res.status}).`
+          );
+        }
+
         const nextJob = (data?.job ?? null) as MatchJob | null;
+
+        if (!nextJob) {
+          throw new Error("No matching job was returned.");
+        }
+
         setJob(nextJob);
 
-        const st = nextJob?.status;
-        if (st === "SUCCEEDED" || st === "FAILED") {
+        if (
+          nextJob.status === "SUCCEEDED" ||
+          nextJob.status === "FAILED"
+        ) {
           setLoading(false);
-          return; // stop polling
+          return;
         }
-      } catch (e: any) {
-        setError(e?.message ?? "Failed to fetch job");
-        setLoading(false);
-        return; // stop polling bij error (kan ook doorpollen als je wil)
-      }
 
-      timer = setTimeout(tick, intervalMs);
+        timer = setTimeout(tick, intervalMs);
+      } catch (e: any) {
+        if (cancelled) return;
+
+        setError(e?.message ?? "Failed to fetch matching results.");
+        setLoading(false);
+      }
     }
 
-    tick();
+    void tick();
 
     return () => {
       cancelled = true;
+      controller.abort();
+
       if (timer) clearTimeout(timer);
     };
-  }, [jobId, intervalMs, timeoutMs]);
+  }, [
+    jobId,
+    intervalMs,
+    timeoutMs,
+    getToken,
+    isLoaded,
+    isSignedIn,
+  ]);
 
   return { job, loading, error };
 }
