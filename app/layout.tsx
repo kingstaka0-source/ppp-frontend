@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { ClerkProvider } from "@clerk/nextjs";
+import CampaignAttributionConsent from "./components/CampaignAttributionConsent";
 
 
 const geistSans = Geist({
@@ -78,7 +79,8 @@ export default function RootLayout({
         <body
           className={`${geistSans.variable} ${geistMono.variable} antialiased`}
         >
-          {children}
+          <CampaignAttributionConsent />
+              {children}
           <GoogleAnalytics gaId="G-BNEQ9LMQ3N" />
         </body>
       </html>
