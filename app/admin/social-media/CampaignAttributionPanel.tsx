@@ -10,7 +10,7 @@ const labels:[keyof Framework,string,string][]=[
     ["quarterlySpotlight","QS · Quarterly Spotlight","e.g. Artist activation"],
     ["weeklyFormat","PRW · Perfect Repeatable Week","e.g. Monday actionable pitching tip"]
 ];
-export default function CampaignAttributionPanel({recordId}:{recordId?:string}){
+export default function CampaignAttributionPanel({recordId,sharedBio=false}:{recordId?:string;sharedBio?:boolean}){
     const {getToken}=useAuth();
     const [open,setOpen]=useState(!recordId);
     const endpoint=API+(recordId?"/records/"+encodeURIComponent(recordId):"");
@@ -42,10 +42,10 @@ export default function CampaignAttributionPanel({recordId}:{recordId?:string}){
     return <section className="mt-4 rounded-xl border border-white/10 p-4">
         <button type="button" className="font-medium text-sm text-emerald-400" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?"Hide":"Show"} {recordId?"publication":"overall"} attribution & campaign framework</button>
         {open&&<div className="mt-4 space-y-4">
-            <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-semibold">Campaign funnel · last 30 days</h4><button className="text-xs text-emerald-400" type="button" disabled={busy} onClick={()=>setRefresh(i=>i+1)}>Refresh</button></div>
-            {data?<><div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+            <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-semibold">{sharedBio?"Shared Instagram profile link":"Campaign funnel · last 30 days"}</h4><button className="text-xs text-emerald-400" type="button" disabled={busy} onClick={()=>setRefresh(i=>i+1)}>Refresh</button></div>
+            {data?<>{sharedBio?<p className="text-xs leading-relaxed text-zinc-400">This post directs people to the shared Instagram bio link. Individual-post registrations and visits cannot be attributed from that link. Use Instagram insights for reach and profile/link activity.</p>:<><div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
             {[[ "Opt-in visit tokens",data.visits],["New verified accounts",data.registrations],["Linked artists",data.artists],["Linked curators",data.curators],["Current PRO with Stripe refs",data.pro]].map(([label,value])=><div key={label} className="rounded-lg bg-white/[0.03] p-3"><p className="text-xs text-zinc-400">{label}</p><p className="mt-1 text-xl font-semibold">{value}</p></div>)}
-            </div><p className="text-xs text-zinc-300">Verified account share of retained opt-in tokens: {data.visits?((data.registrations/data.visits)*100).toFixed(1)+"%":"—"}</p><p className="text-xs leading-relaxed text-zinc-400">First opted-in registered link per browser, with verified account creation within 7 days. Visits are tokens, not unique humans. Current artist and curator links can overlap; PRO with stored Stripe references is not proof of payment. No historic backfill, cross-browser matching, automatic Meta metrics or verified campaign revenue.</p>
+            </div><p className="text-xs text-zinc-300">Verified account share of retained opt-in tokens: {data.visits?((data.registrations/data.visits)*100).toFixed(1)+"%":"—"}</p><p className="text-xs leading-relaxed text-zinc-400">First opted-in registered link per browser, with verified account creation within 7 days. Visits are tokens, not unique humans. Current artist and curator links can overlap; PRO with stored Stripe references is not proof of payment. No historic backfill, cross-browser matching, automatic Meta metrics or verified campaign revenue. Shared Instagram bio links are excluded from this publication-attribution funnel.</p></>}
             <form className="space-y-3" onSubmit={e=>{e.preventDefault();void save();}}>
                 <h4 className="text-sm font-semibold">Campaign framework</h4>
                 <p className="text-xs text-zinc-400">{recordId?"Founder planning labels for this recorded publication.":"Your current marketing plan for new campaigns. Use publication labels to record which message each post supports."} They do not change approved posts, auto-generate content or publish anything.</p>

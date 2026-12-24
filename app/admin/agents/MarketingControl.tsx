@@ -210,7 +210,7 @@ function DraftCard({
     if (busy || editing || locked || isArticle || !canApprove || !socialPublishing.available) return;
     if (!window.confirm("Approve and publish this exact content on " +
         socialPublishing.targets.map(target=>target.label).join(" and ") +
-        "? These are public organic posts. No ads will be purchased.")) return;
+        "? These are public organic posts. No ads will be purchased. Facebook uses the campaign URL. Instagram uses Link in bio for the TuneReach home and For Curators destinations; other destinations retain their campaign URL.")) return;
     setBusy(true);
     setError("");
     try {
