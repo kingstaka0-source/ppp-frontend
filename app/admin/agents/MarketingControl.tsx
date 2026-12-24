@@ -29,11 +29,17 @@ type MarketingDraft = {
   reviewNote: string | null;
 };
 
+type SocialPublishing = { available: boolean; reason: string | null; targets: {channel:string;label:string}[] };
+type SocialPublishJob = { id:string; draftId:string; channel:string; status:string; postUrl:string|null; errorCode:string|null };
+const socialUnavailable:SocialPublishing = {available:false,reason:"META_CONNECTION_REQUIRED",targets:[]};
+
 type DraftList = {
   ok: boolean;
   drafts: MarketingDraft[];
   total: number;
   pageSize: number;
+  socialPublishing?: SocialPublishing;
+  socialPublishJobs?: SocialPublishJob[];
 };
 
 type DraftResult = {
@@ -87,12 +93,16 @@ function DraftCard({
   draft,
   publication,
   publicationState,
+  socialPublishing,
+  socialJobs,
   request,
   onUpdated
 }: {
   draft: MarketingDraft;
   publication: Publication | undefined;
   publicationState: PublicationState;
+  socialPublishing: SocialPublishing;
+  socialJobs: SocialPublishJob[];
   request: RequestFunction;
   onUpdated: () => void;
 }) {
@@ -107,7 +117,9 @@ function DraftCard({
   const [note, setNote] = useState("");
   const [mediaReviewed, setMediaReviewed] = useState(false);
 
+  const locked = socialJobs.length > 0 || draft.materialStatus === "MEDIA_ARCHIVED";
   const canApprove =
+    !locked &&
     draft.status === "DRAFT" &&
     draft.materialStatus === "READY" &&
     (
@@ -194,8 +206,25 @@ function DraftCard({
     }
   }
 
+  async function approveAndPublish() {
+    if (busy || editing || locked || isArticle || !canApprove || !socialPublishing.available) return;
+    if (!window.confirm("Approve and publish this exact content on " +
+        socialPublishing.targets.map(target=>target.label).join(" and ") +
+        "? These are public organic posts. No ads will be purchased.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await request(`/${encodeURIComponent(draft.id)}/approve-and-publish`,{
+        revision:draft.revision,confirmed:true,publishToFacebook:true,publishToInstagram:true,note
+      });
+      onUpdated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Publication request failed.");
+    } finally { setBusy(false); }
+  }
+
   async function review(action: "APPROVE" | "REJECT") {
-    if (busy || editing) return;
+    if (busy || editing || locked) return;
     if (action === "APPROVE" && !canApprove) return;
 
     if (!window.confirm(
@@ -338,7 +367,7 @@ function DraftCard({
             {draft.callToAction} - {draft.destinationUrl}
           </p>
 
-          {draft.assetKey && (
+          {draft.assetKey && draft.materialStatus !== "MEDIA_ARCHIVED" && (
             <MarketingAssetPreview
               assetKey={draft.assetKey}
               contentType={draft.contentType}
@@ -349,7 +378,9 @@ function DraftCard({
 
           {draft.materialStatus !== "READY" && (
             <p className="rounded-lg border border-amber-500/20 p-3 text-sm text-amber-300">
-              {draft.contentType === "SEO_ARTICLE"
+              {draft.materialStatus === "MEDIA_ARCHIVED"
+                ? "Published media archived. Publication history is retained; the original generated file is no longer stored."
+                : draft.contentType === "SEO_ARTICLE"
                 ? "The article must be completed before approval."
                 : "Media and usage rights must be connected before approval."}
             </p>
@@ -409,7 +440,21 @@ function DraftCard({
             </p>
           )}
 
+          {socialJobs.length > 0 && (
+            <div className="space-y-2 rounded-xl border border-white/10 p-3">
+              {socialJobs.map(job=>(
+                <div key={job.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span>{format(job.channel)}</span>
+                  <span className={job.status==="PUBLISHED"?"text-emerald-400":"text-amber-300"}>{format(job.status)}</span>
+                  {job.postUrl && job.status==="PUBLISHED" && <a className="text-emerald-400 underline" href={job.postUrl} target="_blank" rel="noopener noreferrer">View post</a>}
+                  {job.status==="NEEDS_REVIEW" && <p className="w-full text-xs text-zinc-400">Publication was not confirmed. No automatic retry; review the destination before any further action.</p>}
+                </div>
+              ))}
+            </div>
+          )}
+
           <input
+            disabled={locked || busy}
             className={field}
             placeholder="Optional review note"
             maxLength={1000}
@@ -420,7 +465,7 @@ function DraftCard({
           <div className="flex flex-wrap gap-2">
             <button
               className={button}
-              disabled={busy}
+              disabled={busy || locked}
               onClick={() => {
                 setMediaReviewed(false);
                 setEditing(true);
@@ -434,12 +479,18 @@ function DraftCard({
               disabled={busy || !canApprove}
               onClick={() => review("APPROVE")}
             >
-              Approve
+              {socialPublishing.available && !isArticle ? "Approve only" : "Approve"}
             </button>
+
+            {!isArticle && draft.status === "DRAFT" && (
+              <button className={primary} type="button" disabled={busy || !canApprove || !socialPublishing.available}
+                title={!socialPublishing.available ? "Connect and verify both Meta destinations first" : undefined}
+                onClick={approveAndPublish}>Approve &amp; Publish</button>
+            )}
 
             <button
               className={button}
-              disabled={busy || draft.status === "REJECTED"}
+              disabled={busy || locked || draft.status === "REJECTED"}
               onClick={() => review("REJECT")}
             >
               Reject
@@ -463,6 +514,8 @@ export default function MarketingControl() {
   const [view, setView] = useState<"drafts" | "media" | "seo">("drafts");
   const [mediaBusy, setMediaBusy] = useState(false);
   const [drafts, setDrafts] = useState<MarketingDraft[]>([]);
+  const [socialPublishing,setSocialPublishing]=useState<SocialPublishing>(socialUnavailable);
+  const [socialPublishJobs,setSocialPublishJobs]=useState<SocialPublishJob[]>([]);
   const [publications, setPublications] = useState<Publication[]>([]);
   const [publicationState, setPublicationState] = useState<PublicationState>("loading");
   const [status, setStatus] = useState("");
@@ -556,12 +609,16 @@ export default function MarketingControl() {
 
         if (active) {
           setDrafts(result.drafts);
+          setSocialPublishing(result.socialPublishing ?? socialUnavailable);
+          setSocialPublishJobs(result.socialPublishJobs ?? []);
           setTotal(result.total);
           setPageSize(result.pageSize);
         }
       } catch (err) {
         if (active) {
           setDrafts([]);
+          setSocialPublishing(socialUnavailable);
+          setSocialPublishJobs([]);
           setError(err instanceof Error ? err.message : "Loading failed.");
         }
       } finally {
@@ -588,7 +645,9 @@ export default function MarketingControl() {
       </div>
 
       <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-sm text-emerald-300">
-        Founder approval required. Automatic publishing is disabled.
+        {socialPublishing.available
+          ? "Founder approval required. Approve & Publish queues organic posts for the connected Facebook and Instagram accounts."
+          : "Founder approval required. Approve & Publish is prepared; Meta must be connected and verified before automatic publishing is available."}
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -659,6 +718,8 @@ export default function MarketingControl() {
               draft={draft}
               publication={publications.find(item => item.draftId === draft.id)}
               publicationState={publicationState}
+              socialPublishing={socialPublishing}
+              socialJobs={socialPublishJobs.filter(job=>job.draftId===draft.id)}
               request={request}
               onUpdated={() => setRefresh(value => value + 1)}
             />

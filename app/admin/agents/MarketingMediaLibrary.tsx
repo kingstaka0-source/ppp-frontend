@@ -21,6 +21,8 @@ type AssetSlot = {
     byteLength: number;
     rightsConfirmedAt: string;
     revokedAt: string | null;
+    storageReleasedAt?: string | null;
+    releasedBytes?: number | null;
   } | null;
 };
 
@@ -30,6 +32,11 @@ type MediaList = {
   usedBytes: number;
   limitBytes: number;
   fileLimitBytes: number;
+  generatedUsedBytes?: number;
+  generatedLimitBytes?: number;
+  archivedCount?: number;
+  releasedBytes?: number;
+  cleanupEnabled?: boolean;
 };
 
 type SelectedAsset = { key: string; file: File };
@@ -330,7 +337,7 @@ export default function MarketingMediaLibrary({ onUpdated, onBusyChange }: {
 
   const selectedBytes = selected.reduce((sum, item) => sum + item.file.size, 0);
   const active = data?.assets.filter(
-    asset => asset.registered && !asset.registered.revokedAt
+    asset => asset.registered && !asset.registered.revokedAt && !asset.registered.storageReleasedAt
   ).length ?? 0;
 
   return (
@@ -359,6 +366,13 @@ export default function MarketingMediaLibrary({ onUpdated, onBusyChange }: {
             <p className="text-sm text-zinc-400">
               {active} of {data.assets.length} assets available. Maximum {mb(data.fileLimitBytes)} per file.
             </p>
+            {data.generatedLimitBytes !== undefined && (
+              <div className="space-y-1 text-sm text-zinc-400">
+                <p>Generated videos: {mb(data.generatedUsedBytes ?? 0)} / {mb(data.generatedLimitBytes)}</p>
+                <p>{data.archivedCount ?? 0} archived · {mb(data.releasedBytes ?? 0)} released</p>
+                <p>{data.cleanupEnabled ? "Automatic cleanup enabled" : "Automatic cleanup disabled"} — when space is needed, only generated videos verified as published on both channels for at least 7 days are eligible.</p>
+              </div>
+            )}
           </div>
           <div className={panel + " space-y-4"}>
             <h4 className="font-semibold">Register marketing media</h4>
@@ -407,8 +421,8 @@ export default function MarketingMediaLibrary({ onUpdated, onBusyChange }: {
           </div>
           <div className="grid gap-4 xl:grid-cols-2">
             {data.assets.map(asset => {
-              const available = !!asset.registered && !asset.registered.revokedAt;
-              const status = asset.registered?.revokedAt ? "RIGHTS REVOKED" :
+              const available = !!asset.registered && !asset.registered.revokedAt && !asset.registered.storageReleasedAt;
+              const status = asset.registered?.storageReleasedAt ? "MEDIA ARCHIVED" : asset.registered?.revokedAt ? "RIGHTS REVOKED" :
                 available ? "READY" : "NOT REGISTERED";
               return (
                 <article key={asset.key} className={panel + " space-y-3"}>
@@ -425,7 +439,7 @@ export default function MarketingMediaLibrary({ onUpdated, onBusyChange }: {
                     {asset.key}{asset.contentType === "IMAGE" ? ".png" : ".mp4"}
                   </p>
                   {asset.registered && (
-                    <p className="text-xs text-zinc-400">{mb(asset.registered.byteLength)}</p>
+                    <p className="text-xs text-zinc-400">{asset.registered.storageReleasedAt ? mb(asset.registered.releasedBytes ?? 0) + " released; history retained" : mb(asset.registered.byteLength)}</p>
                   )}
                   {available && (
                     <>
