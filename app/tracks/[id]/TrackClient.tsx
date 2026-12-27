@@ -728,6 +728,7 @@ async function sendPitch(pitchId: string) {
 }
 
 async function launchCampaign() {
+  if (launchingCampaign) return;
   setLaunchingCampaign(true);
 
   try {
@@ -1164,7 +1165,7 @@ const hasAudioFeatures =
                 aria-describedby="track-genres-help"
               />
               <p id="track-genres-help" className="text-xs leading-5 text-white/55">
-                {hasAudioFeatures ? "Add or correct your genres to improve matching." : "Add at least one genre so TuneReach can match without Spotify audio features."} Separate genres with commas.
+                {hasAudioFeatures ? "Add or correct your genres to improve matching." : "Add at least one genre so TuneReach can match without Spotify audio features."} Separate genres with commas. Holiday, Christmas and Xmas are supported.
               </p>
             </div>
             <button
@@ -1265,6 +1266,11 @@ const hasAudioFeatures =
               )}
 
               {match.playlist?.curator?.submissionUrl && (
+  <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-1 text-xs text-amber-300">
+    Submission costs not verified
+  </span>
+)}
+{match.playlist?.curator?.submissionUrl && (
                 <span className="text-xs font-bold text-sky-300">
                   Submission link available
                 </span>
@@ -1613,14 +1619,14 @@ const hasAudioFeatures =
         </p>
 
         <p className="mt-1 text-sm text-white/40">
-          Only selected playlists will be used for this campaign.
+          {matches.filter((match) => match.playlist?.curator?.canEmail).length} of {matches.length} matches are email outreach candidates. Select eligible playlists to launch your campaign.
         </p>
       </div>
 
       <button
   type="button"
   onClick={() => void launchCampaign()}
-  disabled={selectedMatches.length === 0}
+  disabled={launchingCampaign || selectedMatches.length === 0}
   className="rounded-xl bg-emerald-400 px-6 py-3 font-black text-black transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-40"
 >
   🚀 Launch Selected Campaign
@@ -1682,7 +1688,7 @@ const hasAudioFeatures =
           <button
   type="button"
   onClick={() => void launchCampaign()}
-  disabled={launchingCampaign}
+  disabled={launchingCampaign || selectedMatches.length === 0}
   className="mt-7 rounded-2xl bg-emerald-400 px-8 py-4 font-black text-black transition hover:bg-emerald-300 disabled:opacity-50"
 >
   {launchingCampaign
