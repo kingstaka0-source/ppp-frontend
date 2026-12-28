@@ -634,6 +634,7 @@ export default function MailboxClient() {
                     sender={selectedMessage.from}
                     senderAddresses={selectedMessage.fromAddresses}
                     recognition={selectedMessage.recognition}
+                    receivedDate={selectedMessage.date}
                   />
 
                   {selectedMessage.attachmentCount > 0 && (

@@ -115,14 +115,14 @@ const transitions: Record<string, string[]> = {
   VERIFIED: ["CONTACTED", "DO_NOT_CONTACT"],
   READY_FOR_OUTREACH: ["CONTACTED", "DO_NOT_CONTACT"],
   CONTACTED: [
-    "FOLLOW_UP_DUE", "REPLIED",
+    "FOLLOW_UP_SENT", "FOLLOW_UP_DUE", "REPLIED",
     "NOT_INTERESTED", "DO_NOT_CONTACT"
   ],
   FOLLOW_UP_DUE: [
     "FOLLOW_UP_SENT", "REPLIED",
     "NOT_INTERESTED", "DO_NOT_CONTACT"
   ],
-  REPLIED: ["CONVERTED", "NOT_INTERESTED", "DO_NOT_CONTACT"],
+  REPLIED: ["FOLLOW_UP_SENT", "REPLIED", "CONVERTED", "NOT_INTERESTED", "DO_NOT_CONTACT"],
   CONVERTED: ["DO_NOT_CONTACT"],
   NOT_INTERESTED: ["DO_NOT_CONTACT"],
   DO_NOT_CONTACT: [],
@@ -1378,10 +1378,15 @@ export default function AgentControlClient() {
                 }}>
                 <option value="">Select an action</option>
                 {(transitions[detail.lead.status] || []).map(value => (
-                  <option key={value} value={value}>{format(value)}</option>
+                  <option key={value} value={value}>{value === "FOLLOW_UP_SENT" ? "FOLLOW UP SENT (record only)" : value === "REPLIED" ? "INCOMING REPLY RECEIVED" : format(value)}</option>
                 ))}
               </select>
 
+              {action === "FOLLOW_UP_SENT" && (
+                <p className="text-sm text-zinc-400">
+                  Record a message or conversation that already happened. A new review reminder is set for seven days after the event. No email will be sent.
+                </p>
+              )}
               <textarea required maxLength={2000} rows={4}
                 className={field}
                 placeholder="Describe what actually happened..."

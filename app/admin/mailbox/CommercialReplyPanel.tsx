@@ -33,10 +33,12 @@ export default function CommercialReplyPanel({
   sender,
   senderAddresses = [],
   recognition,
+  receivedDate,
 }: {
   sender: string;
   senderAddresses?: SenderAddress[];
   recognition?: SenderRecognition;
+  receivedDate?: string | null;
 }) {
   const { getToken } = useAuth();
 
@@ -174,9 +176,13 @@ export default function CommercialReplyPanel({
       !selected ||
       !confirmed ||
       !note.trim() ||
-      !["CONTACTED", "FOLLOW_UP_DUE"].includes(selected.status)
+      !["CONTACTED", "FOLLOW_UP_DUE", "REPLIED"].includes(selected.status)
     ) return;
 
+    if (selected.status === "REPLIED" && (!receivedDate || !Number.isFinite(Date.parse(receivedDate)))) {
+      setError("Message date is unavailable. Record a confirmed reply with its actual date in the relationship review.");
+      return;
+    }
     setBusy(true);
     setError("");
 
@@ -187,6 +193,9 @@ export default function CommercialReplyPanel({
           action: "REPLIED",
           note: note.trim(),
           confirmed: true,
+          ...(selected.status === "REPLIED" && receivedDate && Number.isFinite(Date.parse(receivedDate)) ? {
+            occurredAt: new Date(receivedDate).toISOString()
+          } : {}),
         }),
       });
 
@@ -366,7 +375,7 @@ export default function CommercialReplyPanel({
               </div>
           )}
 
-          {!saved && ["CONTACTED", "FOLLOW_UP_DUE"].includes(selected.status) && (
+          {!saved && ["CONTACTED", "FOLLOW_UP_DUE", "REPLIED"].includes(selected.status) && (
             <>
               <textarea
                 className={field}
@@ -404,7 +413,7 @@ export default function CommercialReplyPanel({
             </>
           )}
 
-          {!saved && !["CONTACTED", "FOLLOW_UP_DUE"].includes(selected.status) && (
+          {!saved && !["CONTACTED", "FOLLOW_UP_DUE", "REPLIED"].includes(selected.status) && (
             <p className="text-sm text-zinc-400">
               A reply cannot be recorded from this relationship status.
             </p>

@@ -12,6 +12,7 @@ type Item = {
     body: string | null;
     blockers: string[];
     lastContactAt: string | null;
+    reviewInInbox?: boolean;
     draftStatus: string;
 };
 
@@ -118,7 +119,7 @@ export default function FounderPreparation({ request, refresh, busy, onReview }:
                                     )}
                                     <div className="flex flex-wrap gap-2">
                                         <button type="button" disabled={busy} className="rounded-lg border border-white/10 px-3 py-2 text-sm hover:bg-white/5 disabled:opacity-40" onClick={() => onReview(item.leadId)}>Review relationship</button>
-                                        {(item.draftStatus === "DRAFT_READY" || item.kind === "REVIEW_REPLY") && <a className="rounded-lg border border-white/10 px-3 py-2 text-sm text-emerald-400" href={item.kind === "REVIEW_REPLY" ? "/admin/mailbox" : "/admin/mailbox?drafts=1"}>Review in inbox</a>}
+                                        {(item.draftStatus === "DRAFT_READY" || (item.kind === "REVIEW_REPLY" && item.reviewInInbox === true)) && <a className="rounded-lg border border-white/10 px-3 py-2 text-sm text-emerald-400" href={item.kind === "REVIEW_REPLY" ? "/admin/mailbox" : "/admin/mailbox?drafts=1"}>Review in inbox</a>}
                                     </div>
                                 </div>
                             </details>
