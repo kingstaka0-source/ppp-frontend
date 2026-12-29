@@ -116,6 +116,7 @@ function DraftCard({
   const [articleBody, setArticleBody] = useState(draft.articleBody || "");
   const [note, setNote] = useState("");
   const [mediaReviewed, setMediaReviewed] = useState(false);
+  const [recheckUrl, setRecheckUrl] = useState("");
 
   const locked = socialJobs.length > 0 || draft.materialStatus === "MEDIA_ARCHIVED";
   const canApprove =
@@ -220,6 +221,37 @@ function DraftCard({
       onUpdated();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Publication request failed.");
+    } finally { setBusy(false); }
+  }
+
+  function canRecheck(job: SocialPublishJob) {
+    return draft.status === "APPROVED" && draft.contentType === "SHORT_VIDEO" &&
+      job.channel === "FACEBOOK" && job.status === "NEEDS_REVIEW" && job.errorCode === "PROVIDER_OUTCOME_UNKNOWN";
+  }
+
+  async function recheckPublication(job: SocialPublishJob) {
+    if (busy || !canRecheck(job) || !recheckUrl.trim()) return;
+    if (!window.confirm("Confirm that you opened this Facebook Reel and its video matches this approved draft. TuneReach will read the existing publication from Meta and record it only if verified. No new post will be sent.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await request(`/${encodeURIComponent(draft.id)}/social-jobs/${encodeURIComponent(job.id)}/recheck`, {
+        revision: draft.revision, postUrl: recheckUrl.trim(), confirmed: true
+      });
+      setRecheckUrl("");
+      onUpdated();
+    } catch (err) {
+      const code = err instanceof Error ? err.message : "";
+      const messages: Record<string,string> = {
+        INVALID_REEL_RECHECK_INPUT: "Enter the direct Facebook Reel URL, for example https://www.facebook.com/reel/123.",
+        REEL_RECHECK_NOT_ELIGIBLE: "This job is no longer eligible. Refresh and check its current status.",
+        REEL_RECHECK_ALREADY_RECORDED: "That publication is already recorded. No duplicate record was added.",
+        REEL_RECHECK_UNCONFIRMED: "Meta has not confirmed that this Reel is published. Nothing was changed.",
+        REEL_RECHECK_MISMATCH: "The Meta evidence does not match the approved job. Nothing was changed.",
+        SOCIAL_PUBLISH_DISABLED: "The Meta connection is not enabled. Nothing was changed.",
+        REEL_RECHECK_UNAVAILABLE: "Verification is unavailable. Check again later; do not repost."
+      };
+      setError(messages[code] || "Recheck failed. Refresh before trying again; do not repost.");
     } finally { setBusy(false); }
   }
 
@@ -448,6 +480,21 @@ function DraftCard({
                   <span className={job.status==="PUBLISHED"?"text-emerald-400":"text-amber-300"}>{format(job.status)}</span>
                   {job.postUrl && job.status==="PUBLISHED" && <a className="text-emerald-400 underline" href={job.postUrl} target="_blank" rel="noopener noreferrer">View post</a>}
                   {job.status==="NEEDS_REVIEW" && <p className="w-full text-xs text-zinc-400">Publication was not confirmed. No automatic retry; review the destination before any further action.</p>}
+                  {canRecheck(job) && (
+                    <div className="w-full space-y-2 border-t border-white/10 pt-3">
+                      <label className="block text-xs text-zinc-300" htmlFor={`reel-recheck-${job.id}`}>
+                        Existing Facebook Reel URL
+                      </label>
+                      <input id={`reel-recheck-${job.id}`} type="url" className={field}
+                        placeholder="https://www.facebook.com/reel/..." maxLength={2000}
+                        value={recheckUrl} disabled={busy} onChange={e=>setRecheckUrl(e.target.value)} />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button type="button" className={button} disabled={busy || !recheckUrl.trim()}
+                          onClick={()=>void recheckPublication(job)}>Recheck publication</button>
+                        <span className="text-xs text-zinc-400">Verifies and records only. Does not publish.</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
