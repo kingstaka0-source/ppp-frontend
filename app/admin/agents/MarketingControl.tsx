@@ -30,7 +30,8 @@ type MarketingDraft = {
 };
 
 type SocialPublishing = { available: boolean; reason: string | null; targets: {channel:string;label:string}[] };
-type SocialPublishJob = { id:string; draftId:string; channel:string; status:string; postUrl:string|null; errorCode:string|null };
+type ProviderDiagnostic = {phase:string;failure?:string;uploadId?:string;mediaId?:string;httpStatus?:number;metaCode?:number;metaSubcode?:number;containerStatus?:string};
+type SocialPublishJob = { providerDiagnostics?:ProviderDiagnostic|null; id:string; draftId:string; channel:string; status:string; postUrl:string|null; errorCode:string|null };
 const socialUnavailable:SocialPublishing = {available:false,reason:"META_CONNECTION_REQUIRED",targets:[]};
 
 type DraftList = {
@@ -227,6 +228,25 @@ function DraftCard({
   function canRecheck(job: SocialPublishJob) {
     return draft.status === "APPROVED" && draft.contentType === "SHORT_VIDEO" &&
       job.channel === "FACEBOOK" && job.status === "NEEDS_REVIEW" && job.errorCode === "PROVIDER_OUTCOME_UNKNOWN";
+  }
+
+  function canRecheckInstagram(job: SocialPublishJob) {
+    const d=job.providerDiagnostics;
+    return draft.status==="APPROVED" && ["IMAGE","SHORT_VIDEO"].includes(draft.contentType) &&
+      job.channel==="INSTAGRAM" && job.status==="NEEDS_REVIEW" && job.errorCode==="PROVIDER_OUTCOME_UNKNOWN" &&
+      !!d?.mediaId && /^\d{1,40}$/.test(d.mediaId) && !!d.uploadId && /^\d{1,40}$/.test(d.uploadId) &&
+      ["VERIFY_RECEIPT","RECEIPT_VERIFIED"].includes(d.phase);
+  }
+
+  async function recheckInstagram(job: SocialPublishJob) {
+    if(busy||!canRecheckInstagram(job)||!window.confirm("Verify the existing Instagram publication using this job's saved Meta media ID? No new post will be sent."))return;
+    setBusy(true);setError("");
+    try {
+      await request(`/${encodeURIComponent(draft.id)}/social-jobs/${encodeURIComponent(job.id)}/recheck-instagram`,{revision:draft.revision,confirmed:true});
+      onUpdated();
+    } catch {
+      setError("Instagram publication could not be verified. No changes were made to the publication status; do not repost.");
+    } finally {setBusy(false);}
   }
 
   async function recheckPublication(job: SocialPublishJob) {
@@ -480,6 +500,25 @@ function DraftCard({
                   <span className={job.status==="PUBLISHED"?"text-emerald-400":"text-amber-300"}>{format(job.status)}</span>
                   {job.postUrl && job.status==="PUBLISHED" && <a className="text-emerald-400 underline" href={job.postUrl} target="_blank" rel="noopener noreferrer">View post</a>}
                   {job.status==="NEEDS_REVIEW" && <p className="w-full text-xs text-zinc-400">Publication was not confirmed. No automatic retry; review the destination before any further action.</p>}
+                  {["PROCESSING","NEEDS_REVIEW"].includes(job.status) && job.providerDiagnostics && (
+                    <details className="w-full rounded-lg border border-white/10 p-2 text-xs text-zinc-300">
+                      <summary className="cursor-pointer">Meta diagnostics · {format(job.providerDiagnostics.phase)}</summary>
+                      <div className="mt-2 space-y-1 break-all">
+                        {job.providerDiagnostics.failure && <p>Failure: {job.providerDiagnostics.failure}</p>}
+                        {job.providerDiagnostics.httpStatus != null && <p>HTTP status: {job.providerDiagnostics.httpStatus}</p>}
+                        {job.providerDiagnostics.metaCode != null && <p>Meta error: {job.providerDiagnostics.metaCode}{job.providerDiagnostics.metaSubcode != null ? ` / ${job.providerDiagnostics.metaSubcode}` : ""}</p>}
+                        {job.providerDiagnostics.containerStatus && <p>Container status: {job.providerDiagnostics.containerStatus}</p>}
+                        {job.providerDiagnostics.uploadId && <p>Upload / container ID: {job.providerDiagnostics.uploadId}</p>}
+                        {job.providerDiagnostics.mediaId && <p>Media ID: {job.providerDiagnostics.mediaId}</p>}
+                        <p>These are diagnostic checkpoints, not proof of publication.</p>
+                      </div>
+                    </details>
+                  )}
+                  {job.status==="NEEDS_REVIEW" && !job.providerDiagnostics && <p className="w-full text-xs text-zinc-400">No detailed Meta diagnostics were saved for this older job.</p>}
+                  {canRecheckInstagram(job) && <div className="w-full flex flex-wrap items-center gap-2">
+                    <button type="button" className={button} disabled={busy} onClick={()=>void recheckInstagram(job)}>Recheck Instagram publication</button>
+                    <span className="text-xs text-zinc-400">Verifies and records only. Does not publish.</span>
+                  </div>}
                   {canRecheck(job) && (
                     <div className="w-full space-y-2 border-t border-white/10 pt-3">
                       <label className="block text-xs text-zinc-300" htmlFor={`reel-recheck-${job.id}`}>
